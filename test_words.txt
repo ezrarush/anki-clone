@@ -1,0 +1,3 @@
+Local Security Authority Subsystem Service (LSASS)
+Protected Process Light (PPL)
+Pass-the-Hash (PtH)

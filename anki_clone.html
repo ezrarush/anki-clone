@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anki Clone - Flashcard Driller</title>
+    <style>
+        :root {
+            --bg-color: #0e1117;
+            --card-bg: #161b22;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --border-color: #30363d;
+            --accent-color: #58a6ff;
+            --success-color: #238636;
+            --warning-color: #d29922;
+            --danger-color: #da3633;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            color: var(--accent-color);
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: var(--text-muted);
+            background: var(--card-bg);
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+
+        .upload-box {
+            border: 2px dashed var(--border-color);
+            padding: 30px;
+            text-align: center;
+            border-radius: 8px;
+            background: var(--card-bg);
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .upload-box:hover {
+            border-color: var(--accent-color);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .flashcard-wrapper {
+            perspective: 1000px;
+            width: 100%;
+            height: 250px;
+            display: none;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.4s;
+            cursor: pointer;
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            background-color: var(--card-bg);
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .card-back {
+            background-color: #1f242c;
+            transform: rotateY(180deg);
+            font-size: 18px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            position: absolute;
+            bottom: 15px;
+        }
+
+        .controls {
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #fff;
+            transition: opacity 0.2s;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            opacity: 0.85;
+        }
+
+        .btn-again { background-color: var(--danger-color); }
+        .btn-hard { background-color: var(--warning-color); }
+        .btn-good { background-color: var(--accent-color); }
+        .btn-easy { background-color: var(--success-color); }
+
+        .btn-show {
+            grid-column: span 4;
+            background-color: #21262d;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            font-size: 16px;
+        }
+
+        .completion-message {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            background: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Anki Flashcard Clone</h1>
+    </header>
+
+    <div id="uploadSection" class="upload-box" onclick="document.getElementById('fileInput').click()">
+        <p>Click or drag a text file here to load flashcards</p>
+        <p style="font-size: 12px; color: var(--text-muted);">Format: One term per line</p>
+        <input type="file" id="fileInput" accept=".txt">
+    </div>
+
+    <div id="statsBar" class="stats-bar" style="display: none;">
+        <div>Remaining: <span id="remainingCount">0</span></div>
+        <div>Studied: <span id="studiedCount">0</span></div>
+    </div>
+
+    <div id="cardWrapper" class="flashcard-wrapper">
+        <div id="flashcard" class="flashcard" onclick="flipCard()">
+            <div class="card-face card-front">
+                <div id="frontText">Front Text</div>
+                <div class="hint">Click to flip</div>
+            </div>
+            <div class="card-face card-back">
+                <div id="backText">Term verified! How well did you know it?</div>
+                <div class="hint">Click to flip back</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controlsSection" class="controls">
+        <button id="showBtn" class="btn btn-show" onclick="flipCard()">Show Answer</button>
+        <button id="againBtn" class="btn btn-again" style="display:none;" onclick="handleRating('again')">Again</button>
+        <button id="hardBtn" class="btn btn-hard" style="display:none;" onclick="handleRating('hard')">Hard</button>
+        <button id="goodBtn" class="btn btn-good" style="display:none;" onclick="handleRating('good')">Good</button>
+        <button id="easyBtn" class="btn btn-easy" style="display:none;" onclick="handleRating('easy')">Easy</button>
+    </div>
+
+    <div id="completionSection" class="completion-message">
+        <h2>🎉 Session Completed!</h2>
+        <p>You have reviewed all the cards in this deck.</p>
+        <button class="btn btn-good" onclick="location.reload()" style="padding: 10px 20px;">Upload a New File</button>
+    </div>
+</div>
+
+<script>
+    let queue = [];
+    let studiedCount = 0;
+
+    const fileInput = document.getElementById('fileInput');
+    const uploadSection = document.getElementById('uploadSection');
+    const statsBar = document.getElementById('statsBar');
+    const cardWrapper = document.getElementById('cardWrapper');
+    const controlsSection = document.getElementById('controlsSection');
+    const completionSection = document.getElementById('completionSection');
+    const flashcard = document.getElementById('flashcard');
+
+    fileInput.addEventListener('change', handleFile);
+
+    function handleFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const text = event.target.result;
+            const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
+            
+            if (lines.length === 0) {
+                alert("The selected file is empty.");
+                return;
+            }
+
+            queue = lines.map(term => ({ term: term }));
+            studiedCount = 0;
+
+            uploadSection.style.display = 'none';
+            statsBar.style.display = 'flex';
+            cardWrapper.style.display = 'block';
+            controlsSection.style.display = 'grid';
+            
+            updateStats();
+            showNextCard();
+        };
+        reader.readAsText(file);
+    }
+
+    function showNextCard() {
+        if (queue.length === 0) {
+            showCompletion();
+            return;
+        }
+
+        flashcard.classList.remove('flipped');
+        
+        document.getElementById('showBtn').style.display = 'block';
+        document.getElementById('againBtn').style.display = 'none';
+        document.getElementById('hardBtn').style.display = 'none';
+        document.getElementById('goodBtn').style.display = 'none';
+        document.getElementById('easyBtn').style.display = 'none';
+
+        document.getElementById('frontText').innerText = queue[0].term;
+    }
+
+    function flipCard() {
+        flashcard.classList.toggle('flipped');
+        
+        if (flashcard.classList.contains('flipped')) {
+            document.getElementById('showBtn').style.display = 'none';
+            document.getElementById('againBtn').style.display = 'block';
+            document.getElementById('hardBtn').style.display = 'block';
+            document.getElementById('goodBtn').style.display = 'block';
+            document.getElementById('easyBtn').style.display = 'block';
+        } else {
+            document.getElementById('showBtn').style.display = 'block';
+            document.getElementById('againBtn').style.display = 'none';
+            document.getElementById('hardBtn').style.display = 'none';
+            document.getElementById('goodBtn').style.display = 'none';
+            document.getElementById('easyBtn').style.display = 'none';
+        }
+    }
+
+    function handleRating(rating) {
+        const currentCard = queue.shift();
+        studiedCount++;
+
+        if (rating === 'again') {
+            const insertIndex = Math.min(2, queue.length);
+            queue.splice(insertIndex, 0, currentCard);
+            studiedCount--;
+        } else if (rating === 'hard') {
+            const insertIndex = Math.min(5, queue.length);
+            queue.splice(insertIndex, 0, currentCard);
+            studiedCount--;
+        } else if (rating === 'good') {
+            if (queue.length < 2 && Math.random() > 0.5) {
+                queue.push(currentCard);
+                studiedCount--;
+            }
+        }
+
+        updateStats();
+        showNextCard();
+    }
+
+    function updateStats() {
+        document.getElementById('remainingCount').innerText = queue.length;
+        document.getElementById('studiedCount').innerText = studiedCount;
+    }
+
+    function showCompletion() {
+        cardWrapper.style.display = 'none';
+        controlsSection.style.display = 'none';
+        statsBar.style.display = 'none';
+        completionSection.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
