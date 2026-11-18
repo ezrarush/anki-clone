@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anki Clone - AI Flashcard Driller</title>
+    <style>
+        :root {
+            --bg-color: #0e1117;
+            --card-bg: #161b22;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --border-color: #30363d;
+            --accent-color: #58a6ff;
+            --success-color: #238636;
+            --warning-color: #d29922;
+            --danger-color: #da3633;
+            --input-bg: #0d1117;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 640px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            color: var(--accent-color);
+        }
+
+        .settings-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .settings-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .settings-panel label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: block;
+        }
+
+        .settings-panel input, .settings-panel select {
+            flex: 1;
+            min-width: 180px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: var(--text-main);
+            font-size: 13px;
+        }
+
+        .settings-panel input:focus, .settings-panel select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .helper-text {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: var(--text-muted);
+            background: var(--card-bg);
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+
+        .upload-box {
+            border: 2px dashed var(--border-color);
+            padding: 32px 20px;
+            text-align: center;
+            border-radius: 8px;
+            background: var(--card-bg);
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .upload-box:hover {
+            border-color: var(--accent-color);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .flashcard-wrapper {
+            perspective: 1000px;
+            width: 100%;
+            height: 320px;
+            display: none;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+            cursor: pointer;
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 24px 20px 36px 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            background-color: var(--card-bg);
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .card-back {
+            background-color: #1f242c;
+            transform: rotateY(180deg);
+            font-size: 15px;
+            line-height: 1.5;
+            justify-content: flex-start;
+            text-align: left;
+            overflow-y: auto;
+        }
+
+        .back-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: var(--accent-color);
+            font-weight: 600;
+        }
+
+        .back-content {
+            width: 100%;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            color: var(--text-main);
+        }
+
+        .sources-box {
+            width: 100%;
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .sources-box ul {
+            margin: 4px 0 0 0;
+            padding-left: 16px;
+        }
+
+        .sources-box li {
+            margin-bottom: 3px;
+            word-break: break-all;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            position: absolute;
+            bottom: 10px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .controls {
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #fff;
+            transition: opacity 0.2s;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            opacity: 0.85;
+        }
+
+        .btn-secondary {
+            background-color: #21262d;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 12px;
+        }
+
+        .btn-again { background-color: var(--danger-color); }
+        .btn-hard { background-color: var(--warning-color); }
+        .btn-good { background-color: var(--accent-color); }
+        .btn-easy { background-color: var(--success-color); }
+
+        .btn-show {
+            grid-column: span 4;
+            background-color: #21262d;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            font-size: 15px;
+        }
+
+        .completion-message {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            background: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(88, 166, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--accent-color);
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Anki AI Flashcard Clone</h1>
+    </header>
+
+    <div class="settings-panel">
+        <label for="apiKeyInput">Google Gemini API Key (with Google Search Grounding)</label>
+        <div class="settings-row">
+            <input type="password" id="apiKeyInput" placeholder="Paste your Gemini API key (AIza...)" autocomplete="off">
+            <select id="modelSelect" title="Select Gemini Model">
+                <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Fast)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Detailed)</option>
+            </select>
+            <button type="button" class="btn btn-secondary" id="saveKeyBtn">Save Key</button>
+        </div>
+        <p class="helper-text" id="keyStatus">
+            Stored locally in your browser (localStorage). Flipping a card queries Google Gemini with live Google Search grounding for the front term.
+        </p>
+    </div>
+
+    <div id="uploadSection" class="upload-box">
+        <p style="margin-top: 0; font-weight: 600;">Click or drag a text file here to load flashcards</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 0;">Format: One term per line (.txt)</p>
+        <input type="file" id="fileInput" accept=".txt">
+    </div>
+
+    <div id="statsBar" class="stats-bar" style="display: none;">
+        <div>Remaining: <span id="remainingCount">0</span></div>
+        <div>Studied: <span id="studiedCount">0</span></div>
+    </div>
+
+    <div id="cardWrapper" class="flashcard-wrapper">
+        <div id="flashcard" class="flashcard">
+            <div class="card-face card-front">
+                <div id="frontText">Front Text</div>
+                <div class="hint">Click card or press Space to search &amp; flip</div>
+            </div>
+            <div class="card-face card-back" id="cardBackFace">
+                <div class="back-header">
+                    <span id="backTermTitle">Google AI Search Result</span>
+                    <button type="button" class="btn btn-secondary" id="refreshAiBtn" style="padding: 3px 8px; font-size: 11px;">Re-run Search</button>
+                </div>
+                <div class="back-content" id="backText">Flip card to run Google AI search...</div>
+                <div class="sources-box" id="sourcesBox" style="display: none;">
+                    <strong>Google Search Sources:</strong>
+                    <ul id="sourcesList"></ul>
+                </div>
+                <div class="hint">Click to flip back</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controlsSection" class="controls">
+        <button id="showBtn" class="btn btn-show" type="button">Show Answer (Google AI Search)</button>
+        <button id="againBtn" class="btn btn-again" type="button" style="display:none;">Again (1)</button>
+        <button id="hardBtn" class="btn btn-hard" type="button" style="display:none;">Hard (2)</button>
+        <button id="goodBtn" class="btn btn-good" type="button" style="display:none;">Good (3)</button>
+        <button id="easyBtn" class="btn btn-easy" type="button" style="display:none;">Easy (4)</button>
+    </div>
+
+    <div id="completionSection" class="completion-message">
+        <h2>Session Completed!</h2>
+        <p>You have reviewed all the cards in this deck.</p>
+        <button class="btn btn-good" type="button" onclick="location.reload()" style="padding: 10px 20px;">Upload a New File</button>
+    </div>
+</div>
+
+<script>
+    let queue = [];
+    let currentCard = null;
+    let studiedCount = 0;
+    const aiCache = new Map();
+
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const keyStatus = document.getElementById('keyStatus');
+
+    const fileInput = document.getElementById('fileInput');
+    const uploadSection = document.getElementById('uploadSection');
+    const statsBar = document.getElementById('statsBar');
+    const cardWrapper = document.getElementById('cardWrapper');
+    const controlsSection = document.getElementById('controlsSection');
+    const completionSection = document.getElementById('completionSection');
+    const flashcard = document.getElementById('flashcard');
+
+    const frontText = document.getElementById('frontText');
+    const backTermTitle = document.getElementById('backTermTitle');
+    const backText = document.getElementById('backText');
+    const sourcesBox = document.getElementById('sourcesBox');
+    const sourcesList = document.getElementById('sourcesList');
+    const refreshAiBtn = document.getElementById('refreshAiBtn');
+
+    const remainingCountEl = document.getElementById('remainingCount');
+    const studiedCountEl = document.getElementById('studiedCount');
+
+    const showBtn = document.getElementById('showBtn');
+    const againBtn = document.getElementById('againBtn');
+    const hardBtn = document.getElementById('hardBtn');
+    const goodBtn = document.getElementById('goodBtn');
+    const easyBtn = document.getElementById('easyBtn');
+    const ratingBtns = [againBtn, hardBtn, goodBtn, easyBtn];
+
+    // Load saved API key on startup
+    const savedKey = localStorage.getItem('gemini_api_key');
+    if (savedKey) {
+        apiKeyInput.value = savedKey;
+        keyStatus.textContent = "API key loaded from browser storage.";
+    }
+
+    saveKeyBtn.addEventListener('click', () => {
+        const key = apiKeyInput.value.trim();
+        if (key) {
+            localStorage.setItem('gemini_api_key', key);
+            keyStatus.textContent = "API key saved locally in your browser.";
+        } else {
+            localStorage.removeItem('gemini_api_key');
+            keyStatus.textContent = "API key cleared from browser storage.";
+        }
+    });
+
+    // File upload click & drag-and-drop
+    uploadSection.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleFile);
+
+    uploadSection.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadSection.style.borderColor = 'var(--accent-color)';
+    });
+
+    uploadSection.addEventListener('dragleave', () => {
+        uploadSection.style.borderColor = 'var(--border-color)';
+    });
+
+    uploadSection.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadSection.style.borderColor = 'var(--border-color)';
+        if (e.dataTransfer.files.length > 0) {
+            handleFile({ target: { files: e.dataTransfer.files } });
+        }
+    });
+
+    function handleFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const text = event.target.result;
+            const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
+
+            if (lines.length === 0) {
+                alert("The selected file is empty.");
+                return;
+            }
+
+            queue = lines.map(line => {
+                const parts = line.split(/\t|\s-\s/);
+                return {
+                    front: parts[0].trim(),
+                    customBack: parts.length > 1 ? parts.slice(1).join(' - ').trim() : null,
+                    reviewedOnce: false
+                };
+            });
+
+            studiedCount = 0;
+            uploadSection.style.display = 'none';
+            statsBar.style.display = 'flex';
+            cardWrapper.style.display = 'block';
+            controlsSection.style.display = 'grid';
+
+            updateStats();
+            showNextCard();
+        };
+        reader.readAsText(file);
+    }
+
+    function showNextCard() {
+        if (queue.length === 0) {
+            currentCard = null;
+            cardWrapper.style.display = 'none';
+            controlsSection.style.display = 'none';
+            completionSection.style.display = 'block';
+            updateStats();
+            return;
+        }
+
+        currentCard = queue.shift();
+        flashcard.classList.remove('flipped');
+        frontText.textContent = currentCard.front;
+        backTermTitle.textContent = "Google AI Overview: " + currentCard.front;
+        backText.textContent = "Flip card to run Google AI search...";
+        sourcesBox.style.display = 'none';
+        sourcesList.innerHTML = '';
+
+        showBtn.style.display = 'block';
+        ratingBtns.forEach(btn => btn.style.display = 'none');
+        updateStats();
+    }
+
+    async function fetchGoogleAISearch(term, forceRefresh = false) {
+        if (!forceRefresh && aiCache.has(term)) {
+            renderAIResult(aiCache.get(term));
+            return;
+        }
+
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+            const fallbackText = currentCard && currentCard.customBack
+                ? "Note (from file): " + currentCard.customBack + "\n\n[Enter a Google Gemini API key above to fetch live Google AI Search results.]"
+                : "No Google Gemini API key entered.\n\nPaste your Gemini API key in the box at the top of the page to automatically run a live Google AI Search for '" + term + "' when flipping cards.";
+            renderAIResult({ text: fallbackText, sources: [] });
+            return;
+        }
+
+        backText.innerHTML = '<span class="spinner"></span>Searching Google AI for "<strong>' + escapeHtml(term) + '</strong>"...';
+        sourcesBox.style.display = 'none';
+        sourcesList.innerHTML = '';
+
+        const model = modelSelect.value || 'gemini-2.5-flash';
+        const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+
+        const prompt = 'Provide a clear, concise flashcard study explanation for the term: "' + term + '". ' +
+                       'Include its core definition, key context or usage, and a brief example if helpful. Keep it easy to read on a flashcard.';
+
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    tools: [{ google_search: {} }]
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                const errMsg = data.error && data.error.message ? data.error.message : ('HTTP ' + response.status);
+                throw new Error(errMsg);
+            }
+
+            const candidate = data.candidates && data.candidates[0];
+            const parts = candidate && candidate.content && candidate.content.parts ? candidate.content.parts : [];
+            const answerText = parts.map(p => p.text || '').join('').trim() || 'No summary returned.';
+
+            // Extract grounding sources if returned by Google Search tool
+            const groundingChunks = (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingChunks) || [];
+            const sources = [];
+            const seenUris = new Set();
+
+            for (const chunk of groundingChunks) {
+                if (chunk.web && chunk.web.uri && !seenUris.has(chunk.web.uri)) {
+                    seenUris.add(chunk.web.uri);
+                    sources.push({
+                        title: chunk.web.title || chunk.web.uri,
+                        uri: chunk.web.uri
+                    });
+                }
+            }
+
+            const resultObj = { text: answerText, sources: sources };
+            aiCache.set(term, resultObj);
+
+            // Only render if user is still viewing the same card
+            if (currentCard && currentCard.front === term) {
+                renderAIResult(resultObj);
+            }
+        } catch (err) {
+            if (currentCard && currentCard.front === term) {
+                backText.textContent = "Google AI Search Error: " + err.message;
+            }
+        }
+    }
+
+    function renderAIResult(resultObj) {
+        let displayOutput = resultObj.text;
+        if (currentCard && currentCard.customBack) {
+            displayOutput = "File Note: " + currentCard.customBack + "\n\n--- Google AI Search ---\n" + displayOutput;
+        }
+        backText.textContent = displayOutput;
+
+        if (resultObj.sources && resultObj.sources.length > 0) {
+            sourcesList.innerHTML = '';
+            resultObj.sources.slice(0, 4).forEach(src => {
+                const li = document.createElement('li');
+                li.textContent = src.title + ' (' + src.uri + ')';
+                sourcesList.appendChild(li);
+            });
+            sourcesBox.style.display = 'block';
+        } else {
+            sourcesBox.style.display = 'none';
+        }
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function flipCard() {
+        if (!currentCard) return;
+        flashcard.classList.toggle('flipped');
+        const isFlipped = flashcard.classList.contains('flipped');
+
+        showBtn.style.display = isFlipped ? 'none' : 'block';
+        ratingBtns.forEach(btn => btn.style.display = isFlipped ? 'block' : 'none');
+
+        if (isFlipped) {
+            fetchGoogleAISearch(currentCard.front, false);
+        }
+    }
+
+    flashcard.addEventListener('click', (e) => {
+        if (e.target === refreshAiBtn) return;
+        flipCard();
+    });
+
+    showBtn.addEventListener('click', flipCard);
+
+    refreshAiBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (currentCard) {
+            fetchGoogleAISearch(currentCard.front, true);
+        }
+    });
+
+    function handleRating(rating) {
+        if (!currentCard) return;
+
+        if (rating === 'again') {
+            queue.splice(Math.min(1, queue.length), 0, currentCard);
+        } else if (rating === 'hard') {
+            queue.splice(Math.floor(queue.length / 2), 0, currentCard);
+        } else if (rating === 'good') {
+            if (!currentCard.reviewedOnce) {
+                currentCard.reviewedOnce = true;
+                queue.push(currentCard);
+            } else {
+                studiedCount++;
+            }
+        } else if (rating === 'easy') {
+            studiedCount++;
+        }
+
+        updateStats();
+        showNextCard();
+    }
+
+    againBtn.addEventListener('click', () => handleRating('again'));
+    hardBtn.addEventListener('click', () => handleRating('hard'));
+    goodBtn.addEventListener('click', () => handleRating('good'));
+    easyBtn.addEventListener('click', () => handleRating('easy'));
+
+    // Keyboard shortcuts (Space to flip, 1-4 to rate when flipped)
+    document.addEventListener('keydown', (e) => {
+        if (document.activeElement === apiKeyInput) return;
+        if (!currentCard || cardWrapper.style.display === 'none') return;
+
+        if (e.code === 'Space') {
+            e.preventDefault();
+            flipCard();
+        } else if (flashcard.classList.contains('flipped')) {
+            if (e.key === '1') handleRating('again');
+            if (e.key === '2') handleRating('hard');
+            if (e.key === '3') handleRating('good');
+            if (e.key === '4') handleRating('easy');
+        }
+    });
+
+    function updateStats() {
+        remainingCountEl.textContent = queue.length + (currentCard ? 1 : 0);
+        studiedCountEl.textContent = studiedCount;
+    }
+</script>
+</body>
+</html>
