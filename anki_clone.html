@@ -152,6 +152,11 @@
             display: none;
         }
 
+        .flashcard-wrapper.is-flipped,
+        .flashcard-wrapper.is-flipped .flashcard {
+            min-height: 460px;
+        }
+
         .flashcard {
             width: 100%;
             min-height: 320px;
@@ -552,6 +557,7 @@
 
         currentCard = queue.shift();
         flashcard.classList.remove('flipped');
+        cardWrapper.classList.remove('is-flipped');
         frontText.textContent = currentCard.front;
         aiOutput.innerHTML = 'Flip card to generate explanation...';
         sourcesSection.style.display = 'none';
@@ -569,6 +575,7 @@
 
         flashcard.classList.toggle('flipped');
         const isFlipped = flashcard.classList.contains('flipped');
+        cardWrapper.classList.toggle('is-flipped', isFlipped);
 
         showBtn.style.display = isFlipped ? 'none' : 'block';
         ratingBtns.forEach(btn => btn.style.display = isFlipped ? 'block' : 'none');
