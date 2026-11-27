@@ -162,12 +162,28 @@ def create_deck():
 @app.route('/api/decks/<int:deck_id>', methods=['PUT'])
 def update_deck(deck_id):
   try:
-    name, words = parse_deck_payload(request.get_json(silent=True))
+    name, incoming_words = parse_deck_payload(request.get_json(silent=True))
   except ValueError as err:
     return jsonify({'error': str(err)}), 400
 
   try:
     with sqlite3.connect(DB_FILE) as conn:
+      row = conn.execute(
+          'SELECT words FROM decks WHERE id = ?', (deck_id,)
+      ).fetchone()
+      if not row:
+        return jsonify({'error': 'Deck not found'}), 404
+
+      words = json.loads(row[0])
+      seen_fronts = {word['front'].strip().casefold() for word in words}
+      new_words = []
+      for word in incoming_words:
+        normalized_front = word['front'].strip().casefold()
+        if normalized_front not in seen_fronts:
+          words.append(word)
+          new_words.append(word)
+          seen_fronts.add(normalized_front)
+
       cursor = conn.execute(
           """
               UPDATE decks
@@ -181,7 +197,13 @@ def update_deck(deck_id):
 
   if cursor.rowcount == 0:
     return jsonify({'error': 'Deck not found'}), 404
-  return jsonify({'id': deck_id, 'name': name, 'words': words})
+  return jsonify({
+      'id': deck_id,
+      'name': name,
+      'words': words,
+      'added_count': len(new_words),
+      'word_count': len(words),
+  })
 
 
 init_db()

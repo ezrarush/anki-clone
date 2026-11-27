@@ -450,7 +450,7 @@
             <input id="deckNameInput" class="deck-name-input" type="text" maxlength="100" placeholder="e.g. Biology Chapter 1">
         </div>
         <div id="uploadDropZone" class="upload-box">
-            <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file to add or replace this deck's word list</p>
+            <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file to add words to this deck</p>
             <p id="selectedFileLabel" style="margin: 0; font-size: 12px; color: var(--text-muted);">One word per line. Optional notes can follow a tab or " - ".</p>
             <input type="file" id="fileInput" accept=".txt,text/plain">
         </div>
@@ -645,14 +645,14 @@
         editingDeckId = deck ? deck.id : null;
         pendingWords = null;
         deckNameInput.value = deck ? deck.name : '';
-        editorTitle.textContent = deck ? 'Update deck word list' : 'Create deck';
+        editorTitle.textContent = deck ? 'Add words to deck' : 'Create deck';
         selectedFileLabel.textContent = deck
-            ? `This deck has ${deck.words.length} words. Upload a text file to replace its word list.`
+            ? `This deck has ${deck.words.length} words. Upload a text file to add words; existing words and their notes are kept.`
             : 'One word per line. Optional notes can follow a tab or " - ".';
         editorStatus.textContent = '';
         fileInput.value = '';
         saveDeckBtn.disabled = true;
-        saveDeckBtn.textContent = deck ? 'Update deck' : 'Save deck';
+        saveDeckBtn.textContent = deck ? 'Add words' : 'Save deck';
         deckMenu.style.display = 'none';
         uploadSection.style.display = 'block';
     }
@@ -701,6 +701,11 @@
             uploadSection.style.display = 'none';
             deckMenu.style.display = 'block';
             await loadDecks();
+            if (!menuStatus.textContent) {
+                menuStatus.textContent = isUpdate
+                    ? `Added ${data.added_count} new word${data.added_count === 1 ? '' : 's'}; existing words were kept and duplicates skipped.`
+                    : `Created "${data.name}" with ${data.word_count} words.`;
+            }
         } catch (err) {
             editorStatus.textContent = `Could not save deck: ${err.message}`;
             saveDeckBtn.disabled = false;
