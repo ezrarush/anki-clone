@@ -43,8 +43,14 @@ def get_card():
 @app.route('/api/card', methods=['POST'])
 def save_card():
   data = request.json
+  if not data:
+    return jsonify({'error': 'JSON body required'}), 400
+
   front = data.get('front', '').strip()
   back = data.get('back', '')
+  if not front or not isinstance(back, str):
+    return jsonify({'error': 'front and back are required'}), 400
+
   sources = json.dumps(data.get('sources', []))
 
   with sqlite3.connect(DB_FILE) as conn:
@@ -61,6 +67,8 @@ def save_card():
   return jsonify({'status': 'saved'})
 
 
+init_db()
+
+
 if __name__ == '__main__':
-  init_db()
   app.run(port=5000, debug=True)
