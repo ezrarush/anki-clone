@@ -1,6 +1,9 @@
 import json
 import sqlite3
+from datetime import datetime, timezone
 from flask import Flask, jsonify, request, send_from_directory
+
+from scheduler import answer_card, due_counts, new_card_schedule, select_next_card
 
 app = Flask(__name__, static_folder='.')
 DB_FILE = 'flashcards.db'
@@ -25,6 +28,115 @@ def init_db():
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+    conn.execute("""
+            CREATE TABLE IF NOT EXISTS card_schedule (
+                deck_id INTEGER NOT NULL,
+                front TEXT NOT NULL,
+                queue INTEGER NOT NULL,
+                type INTEGER NOT NULL,
+                due INTEGER NOT NULL,
+                ivl INTEGER NOT NULL,
+                factor INTEGER NOT NULL,
+                left_count INTEGER NOT NULL,
+                reps INTEGER NOT NULL,
+                lapses INTEGER NOT NULL,
+                crt INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (deck_id, front),
+                FOREIGN KEY (deck_id) REFERENCES decks(id)
+            )
+        """)
+    conn.execute("""
+            CREATE TABLE IF NOT EXISTS deck_scheduler_state (
+                deck_id INTEGER PRIMARY KEY,
+                day TEXT NOT NULL,
+                reps INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (deck_id) REFERENCES decks(id)
+            )
+        """)
+
+
+def _study_cards(conn, deck_id, words, now):
+  for word in words:
+    schedule = new_card_schedule(now)
+    conn.execute(
+        """
+            INSERT OR IGNORE INTO card_schedule
+                (deck_id, front, queue, type, due, ivl, factor, left_count,
+                 reps, lapses, crt, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            deck_id,
+            word['front'],
+            schedule['queue'],
+            schedule['type'],
+            schedule['due'],
+            schedule['ivl'],
+            schedule['factor'],
+            schedule['left_count'],
+            schedule['reps'],
+            schedule['lapses'],
+            schedule['crt'],
+            schedule['created_at'],
+        ),
+    )
+
+  rows = conn.execute(
+      """
+          SELECT front, queue, type, due, ivl, factor, left_count, reps,
+                 lapses, crt, created_at
+          FROM card_schedule
+          WHERE deck_id = ?
+      """,
+      (deck_id,),
+  ).fetchall()
+  schedule_by_front = {row['front']: dict(row) for row in rows}
+  return [
+      {**schedule_by_front[word['front']], 'note': word.get('note', '')}
+      for word in words
+  ]
+
+
+def _study_payload(conn, deck_id, now):
+  deck = conn.execute(
+      'SELECT name, words FROM decks WHERE id = ?', (deck_id,)
+  ).fetchone()
+  if not deck:
+    return None
+
+  words = json.loads(deck['words'])
+  cards = _study_cards(conn, deck_id, words, now)
+  today = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
+  state = conn.execute(
+      'SELECT day, reps FROM deck_scheduler_state WHERE deck_id = ?',
+      (deck_id,),
+  ).fetchone()
+  if state is None:
+    reps = 0
+    conn.execute(
+        'INSERT INTO deck_scheduler_state (deck_id, day, reps) VALUES (?, ?, 0)',
+        (deck_id, today),
+    )
+  elif state['day'] != today:
+    reps = 0
+    conn.execute(
+        'UPDATE deck_scheduler_state SET day = ?, reps = 0 WHERE deck_id = ?',
+        (today, deck_id),
+    )
+  else:
+    reps = state['reps']
+
+  selected = select_next_card(cards, now, reps)
+  card = None
+  if selected is not None:
+    card = {'front': selected['front'], 'note': selected['note']}
+  return {
+      'deck': {'id': deck_id, 'name': deck['name']},
+      'card': card,
+      'counts': due_counts(cards, now),
+      'reps': reps,
+  }
 
 
 def parse_deck_payload(data):
@@ -139,6 +251,76 @@ def get_deck(deck_id):
   if not row:
     return jsonify({'error': 'Deck not found'}), 404
   return jsonify({'id': row[0], 'name': row[1], 'words': json.loads(row[2])})
+
+
+@app.route('/api/decks/<int:deck_id>/study', methods=['GET'])
+def get_study_card(deck_id):
+  now = int(datetime.now(timezone.utc).timestamp())
+  with sqlite3.connect(DB_FILE) as conn:
+    conn.row_factory = sqlite3.Row
+    payload = _study_payload(conn, deck_id, now)
+  if payload is None:
+    return jsonify({'error': 'Deck not found'}), 404
+  return jsonify(payload)
+
+
+@app.route('/api/decks/<int:deck_id>/study', methods=['POST'])
+def answer_study_card(deck_id):
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({'error': 'JSON object required'}), 400
+  front = data.get('front')
+  ease = data.get('ease')
+  if not isinstance(front, str) or not front.strip():
+    return jsonify({'error': 'Card front is required'}), 400
+  if type(ease) is not int or ease not in range(1, 5):
+    return jsonify({'error': 'Ease must be an integer from 1 to 4'}), 400
+
+  now = int(datetime.now(timezone.utc).timestamp())
+  with sqlite3.connect(DB_FILE) as conn:
+    conn.row_factory = sqlite3.Row
+    payload = _study_payload(conn, deck_id, now)
+    if payload is None:
+      return jsonify({'error': 'Deck not found'}), 404
+    if payload['card'] is None or payload['card']['front'] != front.strip():
+      return jsonify({'error': 'That card is not currently scheduled'}), 409
+
+    row = conn.execute(
+        """
+            SELECT queue, type, due, ivl, factor, left_count, reps, lapses,
+                   crt, created_at
+            FROM card_schedule
+            WHERE deck_id = ? AND front = ?
+        """,
+        (deck_id, front.strip()),
+    ).fetchone()
+    updated = answer_card(dict(row), ease, now)
+    conn.execute(
+        """
+            UPDATE card_schedule
+            SET queue = ?, type = ?, due = ?, ivl = ?, factor = ?,
+                left_count = ?, reps = ?, lapses = ?
+            WHERE deck_id = ? AND front = ?
+        """,
+        (
+            updated['queue'],
+            updated['type'],
+            updated['due'],
+            updated['ivl'],
+            updated['factor'],
+            updated['left_count'],
+            updated['reps'],
+            updated['lapses'],
+            deck_id,
+            front.strip(),
+        ),
+    )
+    conn.execute(
+        'UPDATE deck_scheduler_state SET reps = reps + 1 WHERE deck_id = ?',
+        (deck_id,),
+    )
+    payload = _study_payload(conn, deck_id, now)
+  return jsonify(payload)
 
 
 @app.route('/api/decks', methods=['POST'])

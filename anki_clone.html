@@ -496,18 +496,21 @@
         <button id="goodBtn" class="btn btn-good" style="display:none;" onclick="handleRating('good')">Good (3)</button>
         <button id="easyBtn" class="btn btn-easy" style="display:none;" onclick="handleRating('easy')">Easy (4)</button>
     </div>
+    <p id="studyStatus" class="menu-status" role="status" aria-live="polite"></p>
 
     <div id="completionSection" class="completion-message">
         <h2>Session Completed!</h2>
-        <p>You have reviewed all the cards in this deck.</p>
+        <p id="completionText">You have reviewed all the cards in this deck.</p>
         <button class="btn btn-good" onclick="returnToDeckMenu()">Back to decks</button>
     </div>
 </div>
 
 <script>
-    let queue = [];
     let currentCard = null;
+    let activeDeckId = null;
     let studiedCount = 0;
+    let studyCounts = null;
+    let isSubmittingRating = false;
     let editingDeckId = null;
     let pendingWords = null;
     const responseCache = {};
@@ -527,6 +530,8 @@
     const cardWrapper = document.getElementById('cardWrapper');
     const controlsSection = document.getElementById('controlsSection');
     const completionSection = document.getElementById('completionSection');
+    const completionText = document.getElementById('completionText');
+    const studyStatus = document.getElementById('studyStatus');
     const flashcard = document.getElementById('flashcard');
 
     const frontText = document.getElementById('frontText');
@@ -715,7 +720,7 @@
     async function startDeck(deckId) {
         menuStatus.textContent = 'Loading deck...';
         try {
-            const response = await fetch(`/api/decks/${deckId}`);
+            const response = await fetch(`/api/decks/${deckId}/study`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             startSession(data);
@@ -724,31 +729,32 @@
         }
     }
 
-    function startSession(deck) {
-        queue = deck.words.map(word => ({
-            front: word.front,
-            customNote: word.note || null
-        }));
+    function startSession(study) {
+        activeDeckId = study.deck.id;
+        studyCounts = study.counts;
         studiedCount = 0;
         currentCard = null;
-        currentDeckNameEl.textContent = deck.name;
+        currentDeckNameEl.textContent = study.deck.name;
         deckMenu.style.display = 'none';
         uploadSection.style.display = 'none';
         completionSection.style.display = 'none';
         statsBar.style.display = 'flex';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'grid';
+        studyStatus.textContent = '';
         updateStats();
-        showNextCard();
+        showNextCard(study);
     }
 
     function returnToDeckMenu() {
-        queue = [];
         currentCard = null;
+        activeDeckId = null;
+        studyCounts = null;
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
         cardWrapper.style.display = 'none';
         controlsSection.style.display = 'none';
+        studyStatus.textContent = '';
         statsBar.style.display = 'none';
         completionSection.style.display = 'none';
         uploadSection.style.display = 'none';
@@ -758,23 +764,33 @@
 
     loadDecks();
 
-    function showNextCard() {
-        if (queue.length === 0) {
+    function showNextCard(study) {
+        studyCounts = study.counts;
+        if (!study.card) {
             currentCard = null;
             cardWrapper.style.display = 'none';
             controlsSection.style.display = 'none';
             completionSection.style.display = 'block';
+            completionText.textContent = study.counts.remaining === 0
+                ? 'You have reviewed all the cards due in this deck.'
+                : 'No cards are available right now. Come back when the next learning step is due.';
             updateStats();
             return;
         }
 
-        currentCard = queue.shift();
+        currentCard = {
+            front: study.card.front,
+            customNote: study.card.note || null
+        };
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
+        cardWrapper.style.display = 'block';
+        controlsSection.style.display = 'grid';
         frontText.textContent = currentCard.front;
         aiOutput.innerHTML = 'Flip card to generate explanation...';
         sourcesSection.style.display = 'none';
         sourcesList.innerHTML = '';
+        studyStatus.textContent = '';
 
         showBtn.style.display = 'block';
         ratingBtns.forEach(btn => btn.style.display = 'none');
@@ -971,30 +987,35 @@
             .replace(/'/g, '&#39;');
     }
 
-    function handleRating(rating) {
-        if (!currentCard) return;
+    async function handleRating(rating) {
+        if (!currentCard || isSubmittingRating) return;
+        const ease = { again: 1, hard: 2, good: 3, easy: 4 }[rating];
+        if (!ease) return;
 
-        if (rating === 'again') {
-            queue.splice(Math.min(1, queue.length), 0, currentCard);
-        } else if (rating === 'hard') {
-            queue.splice(Math.floor(queue.length / 2), 0, currentCard);
-        } else if (rating === 'good') {
-            if (!currentCard.reviewedOnce) {
-                currentCard.reviewedOnce = true;
-                queue.push(currentCard);
-            } else {
-                studiedCount++;
-            }
-        } else if (rating === 'easy') {
+        isSubmittingRating = true;
+        ratingBtns.forEach(btn => btn.disabled = true);
+        studyStatus.textContent = 'Saving review...';
+        try {
+            const response = await fetch(`/api/decks/${encodeURIComponent(activeDeckId)}/study`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ front: currentCard.front, ease })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             studiedCount++;
+            showNextCard(data);
+        } catch (err) {
+            studyStatus.textContent = `Could not save review: ${err.message}`;
+            ratingBtns.forEach(btn => btn.disabled = false);
+        } finally {
+            isSubmittingRating = false;
+            ratingBtns.forEach(btn => btn.disabled = false);
         }
-
-        updateStats();
-        showNextCard();
     }
 
     function updateStats() {
-        remainingCountEl.textContent = queue.length + (currentCard ? 1 : 0);
+        remainingCountEl.textContent = studyCounts ? studyCounts.remaining : 0;
         studiedCountEl.textContent = studiedCount;
     }
 

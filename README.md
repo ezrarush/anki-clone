@@ -1,0 +1,24 @@
+# Anki Clone
+
+This Flask app stores decks and per-card spaced-repetition state in SQLite. Open
+the app, start a deck, reveal a card, then choose Again, Hard, Good, or Easy.
+Ratings are saved immediately, so due dates and learning progress survive
+restarts.
+
+The scheduler is adapted from `ScheduleFlashcardUseCase.kt`. Since the Kotlin
+reference imports configuration classes that are not included in this project,
+the Python scheduler uses these defaults:
+
+- New-card steps: 1 and 10 minutes; graduating intervals: 1 and 4 days.
+- Lapse step: 10 minutes; minimum lapse interval: 1 day.
+- Review hard factor: 1.2; easy factor: 1.3; starting ease factor: 2500.
+- UTC midnight day boundary, 20-minute learning-ahead window, and 50-card
+  queue batches.
+
+Learning and relearning cards are prioritized, followed by distributed new
+cards, reviews, day-learning cards, remaining new cards, and cards in the
+learning-ahead window. Card schedules are stored per deck, so identical fronts
+in different decks can be studied independently.
+
+Run the app with `uv run python app.py` and tests with
+`uv run python -m unittest discover -s tests`.
