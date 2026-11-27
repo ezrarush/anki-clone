@@ -16,6 +16,46 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+    conn.execute("""
+            CREATE TABLE IF NOT EXISTS decks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                words TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+
+def parse_deck_payload(data):
+  if not isinstance(data, dict):
+    raise ValueError('JSON object required')
+
+  name = data.get('name')
+  if not isinstance(name, str) or not name.strip():
+    raise ValueError('Deck name is required')
+
+  words = data.get('words')
+  if not isinstance(words, list) or not words:
+    raise ValueError('At least one word is required')
+
+  normalized_words = []
+  for word in words:
+    if not isinstance(word, dict):
+      raise ValueError('Each word must be an object')
+
+    front = word.get('front')
+    note = word.get('note', '')
+    if not isinstance(front, str) or not front.strip():
+      raise ValueError('Each word must have a front')
+    if not isinstance(note, str):
+      raise ValueError('Word notes must be text')
+    normalized_words.append({
+        'front': front.strip(),
+        'note': note.strip(),
+    })
+
+  return name.strip(), normalized_words
 
 
 @app.route('/')
@@ -69,6 +109,79 @@ def save_card():
         (front, back, sources),
     )
   return jsonify({'status': 'saved'})
+
+
+@app.route('/api/decks', methods=['GET'])
+def list_decks():
+  with sqlite3.connect(DB_FILE) as conn:
+    rows = conn.execute(
+        'SELECT id, name, words, updated_at FROM decks ORDER BY name COLLATE NOCASE'
+    ).fetchall()
+  return jsonify({
+      'decks': [
+          {
+              'id': row[0],
+              'name': row[1],
+              'word_count': len(json.loads(row[2])),
+              'updated_at': row[3],
+          }
+          for row in rows
+      ]
+  })
+
+
+@app.route('/api/decks/<int:deck_id>', methods=['GET'])
+def get_deck(deck_id):
+  with sqlite3.connect(DB_FILE) as conn:
+    row = conn.execute(
+        'SELECT id, name, words FROM decks WHERE id = ?', (deck_id,)
+    ).fetchone()
+  if not row:
+    return jsonify({'error': 'Deck not found'}), 404
+  return jsonify({'id': row[0], 'name': row[1], 'words': json.loads(row[2])})
+
+
+@app.route('/api/decks', methods=['POST'])
+def create_deck():
+  try:
+    name, words = parse_deck_payload(request.get_json(silent=True))
+  except ValueError as err:
+    return jsonify({'error': str(err)}), 400
+
+  try:
+    with sqlite3.connect(DB_FILE) as conn:
+      cursor = conn.execute(
+          'INSERT INTO decks (name, words) VALUES (?, ?)',
+          (name, json.dumps(words)),
+      )
+  except sqlite3.IntegrityError:
+    return jsonify({'error': 'A deck with that name already exists'}), 409
+  return jsonify({'id': cursor.lastrowid, 'name': name, 'words': words}), 201
+
+
+@app.route('/api/decks/<int:deck_id>', methods=['PUT'])
+def update_deck(deck_id):
+  try:
+    name, words = parse_deck_payload(request.get_json(silent=True))
+  except ValueError as err:
+    return jsonify({'error': str(err)}), 400
+
+  try:
+    with sqlite3.connect(DB_FILE) as conn:
+      cursor = conn.execute(
+          """
+              UPDATE decks
+              SET name = ?, words = ?, updated_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+          """,
+          (name, json.dumps(words), deck_id),
+      )
+  except sqlite3.IntegrityError:
+    return jsonify({'error': 'A deck with that name already exists'}), 409
+
+  if cursor.rowcount == 0:
+    return jsonify({'error': 'Deck not found'}), 404
+  return jsonify({'id': deck_id, 'name': name, 'words': words})
 
 
 init_db()

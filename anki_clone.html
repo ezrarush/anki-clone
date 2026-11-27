@@ -67,9 +67,105 @@
             text-decoration: underline;
         }
 
+        .deck-menu,
+        .editor-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .deck-menu-heading,
+        .deck-item,
+        .editor-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .deck-menu-heading h2,
+        .editor-panel h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .deck-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .deck-item {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-color);
+        }
+
+        .deck-name {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .deck-count,
+        .menu-status,
+        .editor-status {
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .deck-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .deck-actions .btn {
+            padding: 8px 10px;
+        }
+
+        .menu-status:empty,
+        .editor-status:empty {
+            display: none;
+        }
+
+        .editor-panel {
+            display: none;
+        }
+
+        .editor-panel h2 {
+            margin-bottom: 16px;
+        }
+
+        .editor-field {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+
+        .editor-field label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .deck-name-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-color);
+            color: var(--text-main);
+            font-size: 14px;
+        }
+
         .stats-bar {
             display: none;
             justify-content: space-between;
+            align-items: center;
             font-size: 14px;
             color: var(--text-muted);
             background: var(--card-bg);
@@ -92,8 +188,22 @@
             border-color: var(--accent-color);
         }
 
+        .upload-box {
+            margin-bottom: 14px;
+            cursor: pointer;
+        }
+
         #fileInput {
             display: none;
+        }
+
+        .editor-actions {
+            justify-content: flex-start;
+        }
+
+        .btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
         }
 
         .flashcard-wrapper {
@@ -285,6 +395,19 @@
             border: 1px solid var(--border-color);
         }
 
+        @media (max-width: 520px) {
+            .deck-item {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .stats-bar {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+
         .spinner {
             display: inline-block;
             width: 14px;
@@ -311,15 +434,38 @@
         <a class="settings-link" href="/settings">Settings</a>
     </header>
 
-    <div id="uploadSection" class="upload-box" onclick="document.getElementById('fileInput').click()">
-        <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file here to load flashcards</p>
-        <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Format: One term per line (.txt)</p>
-        <input type="file" id="fileInput" accept=".txt">
-    </div>
+    <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
+        <div class="deck-menu-heading">
+            <h2>Your decks</h2>
+            <button id="createDeckBtn" class="btn btn-good" type="button">Create deck</button>
+        </div>
+        <p id="menuStatus" class="menu-status" role="status" aria-live="polite"></p>
+        <div id="deckList" class="deck-list"></div>
+    </section>
+
+    <section id="uploadSection" class="editor-panel" aria-label="Create or update deck">
+        <h2 id="editorTitle">Create deck</h2>
+        <div class="editor-field">
+            <label for="deckNameInput">Deck name</label>
+            <input id="deckNameInput" class="deck-name-input" type="text" maxlength="100" placeholder="e.g. Biology Chapter 1">
+        </div>
+        <div id="uploadDropZone" class="upload-box">
+            <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file to add or replace this deck's word list</p>
+            <p id="selectedFileLabel" style="margin: 0; font-size: 12px; color: var(--text-muted);">One word per line. Optional notes can follow a tab or " - ".</p>
+            <input type="file" id="fileInput" accept=".txt,text/plain">
+        </div>
+        <p id="editorStatus" class="editor-status" role="status" aria-live="polite"></p>
+        <div class="editor-actions">
+            <button id="saveDeckBtn" class="btn btn-good" type="button" disabled>Save deck</button>
+            <button id="cancelEditorBtn" class="btn btn-show" type="button">Cancel</button>
+        </div>
+    </section>
 
     <div id="statsBar" class="stats-bar">
-        <div>Remaining: <span id="remainingCount">0</span></div>
-        <div>Studied: <span id="studiedCount">0</span></div>
+        <strong id="currentDeckName"></strong>
+        <span>Remaining: <span id="remainingCount">0</span></span>
+        <span>Studied: <span id="studiedCount">0</span></span>
+        <button class="btn-mini" type="button" onclick="returnToDeckMenu()">Decks</button>
     </div>
 
     <div id="cardWrapper" class="flashcard-wrapper">
@@ -354,7 +500,7 @@
     <div id="completionSection" class="completion-message">
         <h2>Session Completed!</h2>
         <p>You have reviewed all the cards in this deck.</p>
-        <button class="btn btn-good" onclick="location.reload()" style="padding: 10px 20px;">Upload a New File</button>
+        <button class="btn btn-good" onclick="returnToDeckMenu()">Back to decks</button>
     </div>
 </div>
 
@@ -362,10 +508,21 @@
     let queue = [];
     let currentCard = null;
     let studiedCount = 0;
+    let editingDeckId = null;
+    let pendingWords = null;
     const responseCache = {};
 
     const fileInput = document.getElementById('fileInput');
+    const uploadDropZone = document.getElementById('uploadDropZone');
     const uploadSection = document.getElementById('uploadSection');
+    const deckMenu = document.getElementById('deckMenu');
+    const deckList = document.getElementById('deckList');
+    const menuStatus = document.getElementById('menuStatus');
+    const editorTitle = document.getElementById('editorTitle');
+    const deckNameInput = document.getElementById('deckNameInput');
+    const selectedFileLabel = document.getElementById('selectedFileLabel');
+    const editorStatus = document.getElementById('editorStatus');
+    const saveDeckBtn = document.getElementById('saveDeckBtn');
     const statsBar = document.getElementById('statsBar');
     const cardWrapper = document.getElementById('cardWrapper');
     const controlsSection = document.getElementById('controlsSection');
@@ -379,6 +536,7 @@
     const sourcesList = document.getElementById('sourcesList');
     const remainingCountEl = document.getElementById('remainingCount');
     const studiedCountEl = document.getElementById('studiedCount');
+    const currentDeckNameEl = document.getElementById('currentDeckName');
 
     const showBtn = document.getElementById('showBtn');
     const ratingBtns = [
@@ -388,59 +546,212 @@
         document.getElementById('easyBtn')
     ];
 
-    // File upload & drag-and-drop
-    fileInput.addEventListener('change', handleFile);
-
-    uploadSection.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadSection.style.borderColor = 'var(--accent-color)';
+    document.getElementById('createDeckBtn').addEventListener('click', () => openDeckEditor());
+    document.getElementById('cancelEditorBtn').addEventListener('click', closeDeckEditor);
+    saveDeckBtn.addEventListener('click', saveDeck);
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        if (file) readDeckFile(file);
+        fileInput.value = '';
     });
 
-    uploadSection.addEventListener('dragleave', () => {
-        uploadSection.style.borderColor = 'var(--border-color)';
+    uploadDropZone.addEventListener('click', (event) => {
+        if (event.target !== fileInput) fileInput.click();
     });
 
-    uploadSection.addEventListener('drop', (e) => {
+    uploadDropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        uploadSection.style.borderColor = 'var(--border-color)';
+        uploadDropZone.style.borderColor = 'var(--accent-color)';
+    });
+
+    uploadDropZone.addEventListener('dragleave', () => {
+        uploadDropZone.style.borderColor = 'var(--border-color)';
+    });
+
+    uploadDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadDropZone.style.borderColor = 'var(--border-color)';
         if (e.dataTransfer.files.length > 0) {
-            handleFile({ target: { files: e.dataTransfer.files } });
+            readDeckFile(e.dataTransfer.files[0]);
         }
     });
 
-    function handleFile(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-
+    function readDeckFile(file) {
+        pendingWords = null;
+        saveDeckBtn.disabled = true;
+        selectedFileLabel.textContent = `Reading ${file.name}...`;
         const reader = new FileReader();
         reader.onload = function(event) {
-            const text = event.target.result;
+            const text = String(event.target.result || '');
             const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
-            
-            if (lines.length === 0) {
-                alert("The selected file is empty.");
-                return;
-            }
-
-            queue = lines.map(line => {
+            const words = lines.map(line => {
                 const parts = line.split(/\t|\s-\s/);
                 return {
                     front: parts[0].trim(),
-                    customNote: parts.length > 1 ? parts.slice(1).join(' - ').trim() : null
+                    note: parts.length > 1 ? parts.slice(1).join(' - ').trim() : ''
                 };
-            });
+            }).filter(word => word.front);
 
-            studiedCount = 0;
-            uploadSection.style.display = 'none';
-            statsBar.style.display = 'flex';
-            cardWrapper.style.display = 'block';
-            controlsSection.style.display = 'grid';
-            
-            updateStats();
-            showNextCard();
+            if (words.length === 0) {
+                selectedFileLabel.textContent = 'The selected file has no words. Choose a non-empty text file.';
+                return;
+            }
+
+            pendingWords = words;
+            selectedFileLabel.textContent = `${file.name}: ${words.length} word${words.length === 1 ? '' : 's'} ready.`;
+            saveDeckBtn.disabled = false;
+        };
+        reader.onerror = () => {
+            selectedFileLabel.textContent = `Could not read ${file.name}. Please choose another file.`;
         };
         reader.readAsText(file);
     }
+
+    async function loadDecks() {
+        menuStatus.textContent = 'Loading decks...';
+        deckList.innerHTML = '';
+        try {
+            const response = await fetch('/api/decks');
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            renderDecks(data.decks || []);
+            menuStatus.textContent = '';
+        } catch (err) {
+            menuStatus.textContent = `Could not load decks: ${err.message}`;
+        }
+    }
+
+    function renderDecks(decks) {
+        if (decks.length === 0) {
+            deckList.innerHTML = '<p class="deck-count">No decks yet. Create one and upload a text file to get started.</p>';
+            return;
+        }
+
+        deckList.innerHTML = decks.map(deck => `
+            <article class="deck-item">
+                <div>
+                    <span class="deck-name">${escapeHtml(deck.name)}</span>
+                    <span class="deck-count">${deck.word_count} word${deck.word_count === 1 ? '' : 's'}</span>
+                </div>
+                <div class="deck-actions">
+                    <button class="btn btn-good" type="button" onclick="startDeck(${deck.id})">Start</button>
+                    <button class="btn btn-show" type="button" onclick="editDeck(${deck.id})">Update word list</button>
+                </div>
+            </article>
+        `).join('');
+    }
+
+    function openDeckEditor(deck = null) {
+        editingDeckId = deck ? deck.id : null;
+        pendingWords = null;
+        deckNameInput.value = deck ? deck.name : '';
+        editorTitle.textContent = deck ? 'Update deck word list' : 'Create deck';
+        selectedFileLabel.textContent = deck
+            ? `This deck has ${deck.words.length} words. Upload a text file to replace its word list.`
+            : 'One word per line. Optional notes can follow a tab or " - ".';
+        editorStatus.textContent = '';
+        fileInput.value = '';
+        saveDeckBtn.disabled = true;
+        saveDeckBtn.textContent = deck ? 'Update deck' : 'Save deck';
+        deckMenu.style.display = 'none';
+        uploadSection.style.display = 'block';
+    }
+
+    function closeDeckEditor() {
+        uploadSection.style.display = 'none';
+        deckMenu.style.display = 'block';
+        editorStatus.textContent = '';
+    }
+
+    async function editDeck(deckId) {
+        menuStatus.textContent = 'Loading deck...';
+        try {
+            const response = await fetch(`/api/decks/${deckId}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            menuStatus.textContent = '';
+            openDeckEditor(data);
+        } catch (err) {
+            menuStatus.textContent = `Could not load deck: ${err.message}`;
+        }
+    }
+
+    async function saveDeck() {
+        const name = deckNameInput.value.trim();
+        if (!name) {
+            editorStatus.textContent = 'Enter a deck name.';
+            return;
+        }
+        if (!pendingWords || pendingWords.length === 0) {
+            editorStatus.textContent = 'Choose a text file with at least one word.';
+            return;
+        }
+
+        saveDeckBtn.disabled = true;
+        editorStatus.textContent = 'Saving deck...';
+        const isUpdate = editingDeckId !== null;
+        try {
+            const response = await fetch(isUpdate ? `/api/decks/${editingDeckId}` : '/api/decks', {
+                method: isUpdate ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, words: pendingWords })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            uploadSection.style.display = 'none';
+            deckMenu.style.display = 'block';
+            await loadDecks();
+        } catch (err) {
+            editorStatus.textContent = `Could not save deck: ${err.message}`;
+            saveDeckBtn.disabled = false;
+        }
+    }
+
+    async function startDeck(deckId) {
+        menuStatus.textContent = 'Loading deck...';
+        try {
+            const response = await fetch(`/api/decks/${deckId}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            startSession(data);
+        } catch (err) {
+            menuStatus.textContent = `Could not start deck: ${err.message}`;
+        }
+    }
+
+    function startSession(deck) {
+        queue = deck.words.map(word => ({
+            front: word.front,
+            customNote: word.note || null
+        }));
+        studiedCount = 0;
+        currentCard = null;
+        currentDeckNameEl.textContent = deck.name;
+        deckMenu.style.display = 'none';
+        uploadSection.style.display = 'none';
+        completionSection.style.display = 'none';
+        statsBar.style.display = 'flex';
+        cardWrapper.style.display = 'block';
+        controlsSection.style.display = 'grid';
+        updateStats();
+        showNextCard();
+    }
+
+    function returnToDeckMenu() {
+        queue = [];
+        currentCard = null;
+        flashcard.classList.remove('flipped');
+        cardWrapper.classList.remove('is-flipped');
+        cardWrapper.style.display = 'none';
+        controlsSection.style.display = 'none';
+        statsBar.style.display = 'none';
+        completionSection.style.display = 'none';
+        uploadSection.style.display = 'none';
+        deckMenu.style.display = 'block';
+        loadDecks();
+    }
+
+    loadDecks();
 
     function showNextCard() {
         if (queue.length === 0) {
