@@ -55,65 +55,16 @@
             color: var(--text-muted);
         }
 
-        .settings-panel {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 15px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+        .settings-link {
+            display: inline-block;
+            margin-top: 12px;
+            color: var(--accent-color);
+            font-size: 14px;
+            text-decoration: none;
         }
 
-        .settings-row {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        input[type="password"], input[type="text"], select {
-            background-color: var(--bg-color);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 13px;
-        }
-
-        input[type="password"], input[type="text"] {
-            flex: 1;
-            min-width: 200px;
-        }
-
-        .btn-save {
-            background-color: #21262d;
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 8px 14px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 13px;
-        }
-
-        .btn-save:hover {
-            border-color: var(--accent-color);
-        }
-
-        .settings-note {
-            font-size: 12px;
-            color: var(--text-muted);
-            margin: 0;
-            line-height: 1.4;
-        }
-
-        .checkbox-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            color: var(--text-muted);
-            padding-top: 2px;
+        .settings-link:hover {
+            text-decoration: underline;
         }
 
         .stats-bar {
@@ -357,26 +308,8 @@
     <header>
         <h1>Anki AI Flashcard Clone</h1>
         <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
+        <a class="settings-link" href="/settings">Settings</a>
     </header>
-
-    <div class="settings-panel">
-        <div class="settings-row">
-            <input type="password" id="apiKeyInput" placeholder="Enter Google AI Studio API Key (AQ... or AIza...)">
-            <select id="modelSelect" title="Select AI Model">
-                <option value="gemma-4-26b-a4b-it">gemma-4-26b-a4b-it (Fast MoE - Free Tier)</option>
-                <option value="gemma-4-31b-it">gemma-4-31b-it (Dense 31B - Free Tier)</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Optional)</option>
-            </select>
-            <button class="btn-save" onclick="saveSettings()">Save</button>
-        </div>
-        <div class="checkbox-row">
-            <input type="checkbox" id="groundingToggle">
-            <label for="groundingToggle">Enable Google Search Grounding (Note: Gemma 4 uses built-in knowledge for high free daily limits; Search Grounding only works on supported Gemini models with lower free quotas)</label>
-        </div>
-        <p class="settings-note" id="saveStatus">
-            Stored locally in your browser (<code>localStorage</code>). Uses the <code>x-goog-api-key</code> header for full compatibility with <code>AQ.</code> keys.
-        </p>
-    </div>
 
     <div id="uploadSection" class="upload-box" onclick="document.getElementById('fileInput').click()">
         <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file here to load flashcards</p>
@@ -431,11 +364,6 @@
     let studiedCount = 0;
     const responseCache = {};
 
-    const apiKeyInput = document.getElementById('apiKeyInput');
-    const modelSelect = document.getElementById('modelSelect');
-    const groundingToggle = document.getElementById('groundingToggle');
-    const saveStatus = document.getElementById('saveStatus');
-
     const fileInput = document.getElementById('fileInput');
     const uploadSection = document.getElementById('uploadSection');
     const statsBar = document.getElementById('statsBar');
@@ -459,37 +387,6 @@
         document.getElementById('goodBtn'),
         document.getElementById('easyBtn')
     ];
-
-    // Load saved settings on startup
-    window.addEventListener('DOMContentLoaded', () => {
-        const savedKey = localStorage.getItem('gemini_api_key');
-        const savedModel = localStorage.getItem('gemini_model');
-        const savedGrounding = localStorage.getItem('gemini_grounding');
-
-        if (savedKey) apiKeyInput.value = savedKey;
-        if (savedModel && Array.from(modelSelect.options).some(o => o.value === savedModel)) {
-            modelSelect.value = savedModel;
-        }
-        if (savedGrounding === 'true') {
-            groundingToggle.checked = true;
-        }
-    });
-
-    function saveSettings() {
-        const key = apiKeyInput.value.trim();
-        const model = modelSelect.value;
-        const useGrounding = groundingToggle.checked;
-
-        localStorage.setItem('gemini_api_key', key);
-        localStorage.setItem('gemini_model', model);
-        localStorage.setItem('gemini_grounding', useGrounding);
-
-        saveStatus.textContent = `Saved! Active model: ${model}`;
-        saveStatus.style.color = 'var(--success-color)';
-        setTimeout(() => {
-            saveStatus.style.color = 'var(--text-muted)';
-        }, 2500);
-    }
 
     // File upload & drag-and-drop
     fileInput.addEventListener('change', handleFile);
@@ -593,9 +490,9 @@
     }
 
     async function fetchExplanation(card, forceRefresh = false) {
-        const apiKey = apiKeyInput.value.trim() || localStorage.getItem('gemini_api_key');
-        const model = modelSelect.value;
-        const useGrounding = groundingToggle.checked && !model.startsWith('gemma-');
+        const apiKey = localStorage.getItem('gemini_api_key')?.trim();
+        const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
+        const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
         const cacheKey = `${model}|${useGrounding}|${card.front}`;
 
         modelBadge.textContent = `${model}${useGrounding ? ' + Google Search' : ''}`;
@@ -625,7 +522,7 @@
         }
 
         if (!apiKey) {
-            aiOutput.innerHTML = '<span style="color: var(--warning-color);">Please enter and save your Google AI Studio API key above first.</span>';
+            aiOutput.innerHTML = '<span style="color: var(--warning-color);">Add your API key on the <a href="/settings" style="color: var(--accent-color);">Settings page</a> first.</span>';
             return;
         }
 

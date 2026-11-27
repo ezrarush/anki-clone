@@ -20,8 +20,12 @@ def init_db():
 
 @app.route('/')
 def index():
-  # Replace 'anki_clone.html' with your actual HTML filename
   return send_from_directory('.', 'anki_clone.html')
+
+
+@app.route('/settings')
+def settings():
+  return send_from_directory('.', 'settings.html')
 
 
 @app.route('/api/card', methods=['GET'])
