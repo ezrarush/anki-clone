@@ -6,6 +6,7 @@ from scheduler import (
     day_index,
     due_counts,
     new_card_schedule,
+    schedule_debug_info,
     select_next_card,
 )
 
@@ -100,6 +101,17 @@ class SchedulerTests(unittest.TestCase):
     def test_invalid_ease_is_rejected(self):
         with self.assertRaises(ValueError):
             answer_card(new_card_schedule(NOW), 5, NOW)
+
+    def test_schedule_debug_reports_current_learning_state(self):
+        learning = answer_card(new_card_schedule(NOW), 3, NOW)
+
+        debug = schedule_debug_info(learning, NOW)
+
+        self.assertEqual(debug["queue"], "Learning")
+        self.assertEqual(debug["card_type"], "Learning")
+        self.assertEqual(debug["learning_steps_remaining"], 1)
+        self.assertEqual(debug["repetitions"], 1)
+        self.assertTrue(debug["due"].startswith("In "))
 
 
 if __name__ == "__main__":

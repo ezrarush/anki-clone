@@ -358,6 +358,35 @@
             width: 100%;
         }
 
+        .schedule-debug {
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--card-bg);
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .schedule-debug summary {
+            color: var(--accent-color);
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .schedule-debug dl {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            gap: 6px 12px;
+            margin: 12px 0 0;
+        }
+
+        .schedule-debug dd {
+            margin: 0;
+            color: var(--text-main);
+            overflow-wrap: anywhere;
+        }
+
         .btn {
             padding: 12px;
             border: none;
@@ -496,6 +525,10 @@
         <button id="goodBtn" class="btn btn-good" style="display:none;" onclick="handleRating('good')">Good (3)</button>
         <button id="easyBtn" class="btn btn-easy" style="display:none;" onclick="handleRating('easy')">Easy (4)</button>
     </div>
+    <details id="scheduleDebugPanel" class="schedule-debug" style="display:none;">
+        <summary>Scheduling debug information</summary>
+        <dl id="scheduleDebugDetails"></dl>
+    </details>
     <p id="studyStatus" class="menu-status" role="status" aria-live="polite"></p>
 
     <div id="completionSection" class="completion-message">
@@ -511,6 +544,7 @@
     let studiedCount = 0;
     let studyCounts = null;
     let isSubmittingRating = false;
+    let schedulingDebugEnabled = false;
     let editingDeckId = null;
     let pendingWords = null;
     const responseCache = {};
@@ -532,6 +566,8 @@
     const completionSection = document.getElementById('completionSection');
     const completionText = document.getElementById('completionText');
     const studyStatus = document.getElementById('studyStatus');
+    const scheduleDebugPanel = document.getElementById('scheduleDebugPanel');
+    const scheduleDebugDetails = document.getElementById('scheduleDebugDetails');
     const flashcard = document.getElementById('flashcard');
 
     const frontText = document.getElementById('frontText');
@@ -719,8 +755,10 @@
 
     async function startDeck(deckId) {
         menuStatus.textContent = 'Loading deck...';
+        schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
+        const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
         try {
-            const response = await fetch(`/api/decks/${deckId}/study`);
+            const response = await fetch(`/api/decks/${deckId}/study${debugQuery}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             startSession(data);
@@ -750,6 +788,7 @@
         currentCard = null;
         activeDeckId = null;
         studyCounts = null;
+        renderSchedulingDebug(null);
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
         cardWrapper.style.display = 'none';
@@ -766,6 +805,7 @@
 
     function showNextCard(study) {
         studyCounts = study.counts;
+        renderSchedulingDebug(study.card ? study.card.scheduling : null);
         if (!study.card) {
             currentCard = null;
             cardWrapper.style.display = 'none';
@@ -795,6 +835,33 @@
         showBtn.style.display = 'block';
         ratingBtns.forEach(btn => btn.style.display = 'none');
         updateStats();
+    }
+
+    function renderSchedulingDebug(info) {
+        scheduleDebugPanel.style.display = schedulingDebugEnabled && info ? 'block' : 'none';
+        scheduleDebugDetails.replaceChildren();
+        if (!schedulingDebugEnabled || !info) return;
+
+        const fields = [
+            ['Queue', info.queue],
+            ['Card type', info.card_type],
+            ['Due', info.due],
+            ['Interval', `${info.interval_days} days`],
+            ['Ease factor', info.ease_factor],
+            ['Learning steps remaining', info.learning_steps_remaining],
+            ['Steps scheduled today', info.steps_scheduled_today],
+            ['Repetitions', info.repetitions],
+            ['Lapses', info.lapses],
+            ['Created (UTC)', info.created_at]
+        ];
+        for (const [label, value] of fields) {
+            if (value === null || value === undefined) continue;
+            const term = document.createElement('dt');
+            const description = document.createElement('dd');
+            term.textContent = label;
+            description.textContent = value;
+            scheduleDebugDetails.append(term, description);
+        }
     }
 
     function flipCard(event) {
@@ -996,7 +1063,8 @@
         ratingBtns.forEach(btn => btn.disabled = true);
         studyStatus.textContent = 'Saving review...';
         try {
-            const response = await fetch(`/api/decks/${encodeURIComponent(activeDeckId)}/study`, {
+            const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
+            const response = await fetch(`/api/decks/${encodeURIComponent(activeDeckId)}/study${debugQuery}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ front: currentCard.front, ease })

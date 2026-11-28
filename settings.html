@@ -147,7 +147,7 @@
     <main class="container">
         <header>
             <h1>Settings</h1>
-            <p class="subtitle">Configure the AI model used for flashcard explanations.</p>
+            <p class="subtitle">Configure flashcard explanations and study diagnostics.</p>
         </header>
 
         <section class="settings-panel" aria-label="AI settings">
@@ -171,6 +171,11 @@
                 <span>Enable Google Search Grounding. Search Grounding works with supported Gemini models, not Gemma models.</span>
             </label>
 
+            <label class="checkbox-row" for="scheduleDebugToggle">
+                <input type="checkbox" id="scheduleDebugToggle">
+                <span>Show scheduling debug information while studying, including queue, due time, interval, ease factor, steps, repetitions, and lapses.</span>
+            </label>
+
             <div class="actions">
                 <button class="btn-save" type="button" onclick="saveSettings()">Save Settings</button>
                 <span id="saveStatus" role="status" aria-live="polite"></span>
@@ -184,22 +189,26 @@
         const apiKeyInput = document.getElementById('apiKeyInput');
         const modelSelect = document.getElementById('modelSelect');
         const groundingToggle = document.getElementById('groundingToggle');
+        const scheduleDebugToggle = document.getElementById('scheduleDebugToggle');
         const saveStatus = document.getElementById('saveStatus');
 
         const savedKey = localStorage.getItem('gemini_api_key');
         const savedModel = localStorage.getItem('gemini_model');
         const savedGrounding = localStorage.getItem('gemini_grounding');
+        const savedScheduleDebug = localStorage.getItem('anki_debug_mode');
 
         if (savedKey) apiKeyInput.value = savedKey;
         if (savedModel && Array.from(modelSelect.options).some(option => option.value === savedModel)) {
             modelSelect.value = savedModel;
         }
         groundingToggle.checked = savedGrounding === 'true';
+        scheduleDebugToggle.checked = savedScheduleDebug === 'true';
 
         function saveSettings() {
             localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
             localStorage.setItem('gemini_model', modelSelect.value);
             localStorage.setItem('gemini_grounding', groundingToggle.checked);
+            localStorage.setItem('anki_debug_mode', scheduleDebugToggle.checked);
             saveStatus.textContent = `Saved. Active model: ${modelSelect.value}`;
         }
     </script>

@@ -299,3 +299,45 @@ def due_counts(cards, now):
         "learning_day": daily_learning,
         "remaining": new_cards + current_learning + learning_ahead + reviews + daily_learning,
     }
+
+
+def schedule_debug_info(card, now):
+    queue_names = {
+        0: "New",
+        1: "Learning",
+        2: "Review",
+        3: "Learning (day)",
+    }
+    type_names = {
+        0: "New",
+        1: "Learning",
+        2: "Review",
+        3: "Relearning",
+    }
+    queue = card["queue"]
+    if queue == 0:
+        due = "Not scheduled (new)"
+    elif queue == 1:
+        seconds_until_due = card["due"] - now
+        due = (
+            "Due now"
+            if seconds_until_due <= 0
+            else f"In {max(1, (seconds_until_due + 59) // 60)} min"
+        )
+    else:
+        days_until_due = card["due"] - day_index(card["crt"], now)
+        due = "Due today" if days_until_due <= 0 else f"In {days_until_due} days"
+
+    is_learning = queue in (1, 3)
+    return {
+        "queue": queue_names[queue],
+        "card_type": type_names[card["type"]],
+        "due": due,
+        "interval_days": card["ivl"],
+        "ease_factor": round(card["factor"] / 1000, 2),
+        "learning_steps_remaining": card["left_count"] % 1000 if is_learning else None,
+        "steps_scheduled_today": card["left_count"] // 1000 if is_learning else None,
+        "repetitions": card["reps"],
+        "lapses": card["lapses"],
+        "created_at": _utc_datetime(card["crt"]).isoformat(),
+    }

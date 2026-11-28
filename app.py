@@ -3,7 +3,13 @@ import sqlite3
 from datetime import datetime, timezone
 from flask import Flask, jsonify, request, send_from_directory
 
-from scheduler import answer_card, due_counts, new_card_schedule, select_next_card
+from scheduler import (
+    answer_card,
+    due_counts,
+    new_card_schedule,
+    schedule_debug_info,
+    select_next_card,
+)
 
 app = Flask(__name__, static_folder='.')
 DB_FILE = 'flashcards.db'
@@ -98,7 +104,7 @@ def _study_cards(conn, deck_id, words, now):
   ]
 
 
-def _study_payload(conn, deck_id, now):
+def _study_payload(conn, deck_id, now, debug=False):
   deck = conn.execute(
       'SELECT name, words FROM decks WHERE id = ?', (deck_id,)
   ).fetchone()
@@ -131,6 +137,8 @@ def _study_payload(conn, deck_id, now):
   card = None
   if selected is not None:
     card = {'front': selected['front'], 'note': selected['note']}
+    if debug:
+      card['scheduling'] = schedule_debug_info(selected, now)
   return {
       'deck': {'id': deck_id, 'name': deck['name']},
       'card': card,
@@ -258,7 +266,7 @@ def get_study_card(deck_id):
   now = int(datetime.now(timezone.utc).timestamp())
   with sqlite3.connect(DB_FILE) as conn:
     conn.row_factory = sqlite3.Row
-    payload = _study_payload(conn, deck_id, now)
+    payload = _study_payload(conn, deck_id, now, debug=request.args.get('debug') == '1')
   if payload is None:
     return jsonify({'error': 'Deck not found'}), 404
   return jsonify(payload)
@@ -319,7 +327,9 @@ def answer_study_card(deck_id):
         'UPDATE deck_scheduler_state SET reps = reps + 1 WHERE deck_id = ?',
         (deck_id,),
     )
-    payload = _study_payload(conn, deck_id, now)
+    payload = _study_payload(
+        conn, deck_id, now, debug=request.args.get('debug') == '1'
+    )
   return jsonify(payload)
 
 

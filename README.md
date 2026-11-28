@@ -5,6 +5,10 @@ the app, start a deck, reveal a card, then choose Again, Hard, Good, or Easy.
 Ratings are saved immediately, so due dates and learning progress survive
 restarts.
 
+Enable **Show scheduling debug information while studying** on the Settings
+page to inspect a card's queue, due time, interval, ease factor, learning-step
+progress, repetitions, and lapses.
+
 The scheduler is adapted from `ScheduleFlashcardUseCase.kt`. Since the Kotlin
 reference imports configuration classes that are not included in this project,
 the Python scheduler uses these defaults:
