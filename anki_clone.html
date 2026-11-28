@@ -387,6 +387,21 @@
             overflow-wrap: anywhere;
         }
 
+        .browse-position {
+            grid-column: span 2;
+            align-self: center;
+            color: var(--text-main);
+            text-align: center;
+        }
+
+        .browse-controls .browse-nav-btn {
+            grid-column: span 1;
+        }
+
+        .browse-back {
+            grid-column: span 4;
+        }
+
         .btn {
             padding: 12px;
             border: none;
@@ -525,6 +540,12 @@
         <button id="goodBtn" class="btn btn-good" style="display:none;" onclick="handleRating('good')">Good (3)</button>
         <button id="easyBtn" class="btn btn-easy" style="display:none;" onclick="handleRating('easy')">Easy (4)</button>
     </div>
+    <div id="browseControls" class="controls browse-controls" style="display:none;">
+        <button id="browsePrevBtn" class="btn btn-show browse-nav-btn" type="button">Previous</button>
+        <span id="browsePosition" class="browse-position"></span>
+        <button id="browseNextBtn" class="btn btn-show browse-nav-btn" type="button">Next</button>
+        <button id="browseBackBtn" class="btn btn-show browse-back" type="button">Back to decks</button>
+    </div>
     <details id="scheduleDebugPanel" class="schedule-debug" style="display:none;">
         <summary>Scheduling debug information</summary>
         <dl id="scheduleDebugDetails"></dl>
@@ -541,6 +562,10 @@
 <script>
     let currentCard = null;
     let activeDeckId = null;
+    let browseCards = [];
+    let browseIndex = 0;
+    let browseDeckName = '';
+    let isBrowseMode = false;
     let studiedCount = 0;
     let studyCounts = null;
     let isSubmittingRating = false;
@@ -563,6 +588,11 @@
     const statsBar = document.getElementById('statsBar');
     const cardWrapper = document.getElementById('cardWrapper');
     const controlsSection = document.getElementById('controlsSection');
+    const browseControls = document.getElementById('browseControls');
+    const browsePrevBtn = document.getElementById('browsePrevBtn');
+    const browseNextBtn = document.getElementById('browseNextBtn');
+    const browseBackBtn = document.getElementById('browseBackBtn');
+    const browsePosition = document.getElementById('browsePosition');
     const completionSection = document.getElementById('completionSection');
     const completionText = document.getElementById('completionText');
     const studyStatus = document.getElementById('studyStatus');
@@ -589,6 +619,9 @@
 
     document.getElementById('createDeckBtn').addEventListener('click', () => openDeckEditor());
     document.getElementById('cancelEditorBtn').addEventListener('click', closeDeckEditor);
+    browsePrevBtn.addEventListener('click', () => showBrowseCard(browseIndex - 1));
+    browseNextBtn.addEventListener('click', () => showBrowseCard(browseIndex + 1));
+    browseBackBtn.addEventListener('click', returnToDeckMenu);
     saveDeckBtn.addEventListener('click', saveDeck);
     fileInput.addEventListener('change', () => {
         const file = fileInput.files[0];
@@ -676,6 +709,7 @@
                 </div>
                 <div class="deck-actions">
                     <button class="btn btn-good" type="button" onclick="startDeck(${deck.id})">Start</button>
+                    <button class="btn btn-show" type="button" onclick="browseDeck(${deck.id})">Browse</button>
                     <button class="btn btn-show" type="button" onclick="editDeck(${deck.id})">Update word list</button>
                 </div>
             </article>
@@ -767,7 +801,24 @@
         }
     }
 
+    async function browseDeck(deckId) {
+        menuStatus.textContent = 'Loading cards...';
+        schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
+        const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
+        try {
+            const response = await fetch(`/api/decks/${deckId}/browse${debugQuery}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            startBrowsing(data);
+        } catch (err) {
+            menuStatus.textContent = `Could not browse deck: ${err.message}`;
+        }
+    }
+
     function startSession(study) {
+        isBrowseMode = false;
+        browseCards = [];
+        browseDeckName = '';
         activeDeckId = study.deck.id;
         studyCounts = study.counts;
         studiedCount = 0;
@@ -779,20 +830,66 @@
         statsBar.style.display = 'flex';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'grid';
+        browseControls.style.display = 'none';
         studyStatus.textContent = '';
         updateStats();
         showNextCard(study);
     }
 
+    function startBrowsing(deck) {
+        isBrowseMode = true;
+        activeDeckId = deck.deck.id;
+        browseCards = deck.cards;
+        browseIndex = 0;
+        browseDeckName = deck.deck.name;
+        currentCard = null;
+        studyCounts = null;
+        currentDeckNameEl.textContent = deck.deck.name;
+        deckMenu.style.display = 'none';
+        uploadSection.style.display = 'none';
+        completionSection.style.display = 'none';
+        statsBar.style.display = 'none';
+        cardWrapper.style.display = 'block';
+        controlsSection.style.display = 'none';
+        browseControls.style.display = 'grid';
+        studyStatus.textContent = '';
+        showBrowseCard(0);
+    }
+
+    function showBrowseCard(index) {
+        if (index < 0 || index >= browseCards.length) return;
+        browseIndex = index;
+        const card = browseCards[browseIndex];
+        currentCard = {
+            front: card.front,
+            customNote: card.note || null
+        };
+        flashcard.classList.remove('flipped');
+        cardWrapper.classList.remove('is-flipped');
+        frontText.textContent = card.front;
+        aiOutput.innerHTML = 'Flip card to generate explanation...';
+        sourcesSection.style.display = 'none';
+        sourcesList.innerHTML = '';
+        studyStatus.textContent = '';
+        browsePosition.textContent = `${browseIndex + 1} / ${browseCards.length} - ${browseDeckName}`;
+        browsePrevBtn.disabled = browseIndex === 0;
+        browseNextBtn.disabled = browseIndex === browseCards.length - 1;
+        renderSchedulingDebug(card.scheduling || null);
+    }
+
     function returnToDeckMenu() {
         currentCard = null;
         activeDeckId = null;
+        browseCards = [];
+        browseDeckName = '';
+        isBrowseMode = false;
         studyCounts = null;
         renderSchedulingDebug(null);
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
         cardWrapper.style.display = 'none';
         controlsSection.style.display = 'none';
+        browseControls.style.display = 'none';
         studyStatus.textContent = '';
         statsBar.style.display = 'none';
         completionSection.style.display = 'none';
@@ -805,6 +902,7 @@
 
     function showNextCard(study) {
         studyCounts = study.counts;
+        browseControls.style.display = 'none';
         renderSchedulingDebug(study.card ? study.card.scheduling : null);
         if (!study.card) {
             currentCard = null;
@@ -873,8 +971,8 @@
         const isFlipped = flashcard.classList.contains('flipped');
         cardWrapper.classList.toggle('is-flipped', isFlipped);
 
-        showBtn.style.display = isFlipped ? 'none' : 'block';
-        ratingBtns.forEach(btn => btn.style.display = isFlipped ? 'block' : 'none');
+        showBtn.style.display = isFlipped || isBrowseMode ? 'none' : 'block';
+        ratingBtns.forEach(btn => btn.style.display = !isBrowseMode && isFlipped ? 'block' : 'none');
 
         if (isFlipped && currentCard) {
             fetchExplanation(currentCard, false);
@@ -1055,7 +1153,7 @@
     }
 
     async function handleRating(rating) {
-        if (!currentCard || isSubmittingRating) return;
+        if (isBrowseMode || !currentCard || isSubmittingRating) return;
         const ease = { again: 1, hard: 2, good: 3, easy: 4 }[rating];
         if (!ease) return;
 

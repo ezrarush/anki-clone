@@ -9,6 +9,10 @@ Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
 progress, repetitions, and lapses.
 
+Use **Browse** on a deck to move through its cards without recording ratings or
+changing their schedules. When scheduling debug is enabled, browsing also shows
+the saved schedule state (or marks a new card as not yet initialized).
+
 The scheduler is adapted from `ScheduleFlashcardUseCase.kt`. Since the Kotlin
 reference imports configuration classes that are not included in this project,
 the Python scheduler uses these defaults:

@@ -261,6 +261,52 @@ def get_deck(deck_id):
   return jsonify({'id': row[0], 'name': row[1], 'words': json.loads(row[2])})
 
 
+@app.route('/api/decks/<int:deck_id>/browse', methods=['GET'])
+def browse_deck(deck_id):
+  debug = request.args.get('debug') == '1'
+  now = int(datetime.now(timezone.utc).timestamp()) if debug else None
+  with sqlite3.connect(DB_FILE) as conn:
+    conn.row_factory = sqlite3.Row
+    deck = conn.execute(
+        'SELECT id, name, words FROM decks WHERE id = ?', (deck_id,)
+    ).fetchone()
+    if not deck:
+      return jsonify({'error': 'Deck not found'}), 404
+
+    words = json.loads(deck['words'])
+    schedules = {}
+    if debug:
+      rows = conn.execute(
+          """
+              SELECT front, queue, type, due, ivl, factor, left_count, reps,
+                     lapses, crt, created_at
+              FROM card_schedule
+              WHERE deck_id = ?
+          """,
+          (deck_id,),
+      ).fetchall()
+      schedules = {row['front']: dict(row) for row in rows}
+
+    cards = []
+    for word in words:
+      card = {'front': word['front'], 'note': word.get('note', '')}
+      if debug:
+        schedule = schedules.get(word['front'])
+        if schedule is None:
+          schedule = new_card_schedule(now)
+          debug_info = schedule_debug_info(schedule, now)
+          debug_info['created_at'] = 'Not initialized'
+        else:
+          debug_info = schedule_debug_info(schedule, now)
+        card['scheduling'] = debug_info
+      cards.append(card)
+
+  return jsonify({
+      'deck': {'id': deck['id'], 'name': deck['name']},
+      'cards': cards,
+  })
+
+
 @app.route('/api/decks/<int:deck_id>/study', methods=['GET'])
 def get_study_card(deck_id):
   now = int(datetime.now(timezone.utc).timestamp())
