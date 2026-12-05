@@ -5,8 +5,9 @@ the app, start a deck, reveal a card, then choose Again, Hard, Good, or Easy.
 Ratings are saved immediately, so due dates and learning progress survive
 restarts.
 
-Jinja templates live in `templates/`, and page-specific CSS and JavaScript live
-in `static/`.
+The Flask package separates HTTP routes, application services, SQLite
+repositories, and the scheduler. Jinja templates and browser assets live inside
+the package under `anki_clone/templates/` and `anki_clone/static/`.
 
 Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
@@ -31,5 +32,8 @@ cards, reviews, day-learning cards, remaining new cards, and cards in the
 learning-ahead window. Card schedules are stored per deck, so identical fronts
 in different decks can be studied independently.
 
-Run the app with Flask's CLI using `uv run flask --app app run --debug`. Run
+Run the app with Flask's CLI using
+`uv run flask --app anki_clone:create_app run --debug`. The existing
+`flashcards.db` is reused by default; set `ANKI_CLONE_DATABASE` to select another
+database file. Flask's development server is for local development only. Run
 tests with `uv run python -m unittest discover -s tests`.

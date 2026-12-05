@@ -4,13 +4,13 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/anki_clone.css') }}">
 {% endblock %}
-{% block body_attributes %} data-decks-url="{{ url_for('list_decks') }}" data-card-url="{{ url_for('get_card') }}" data-settings-url="{{ url_for('settings') }}"{% endblock %}
+{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-card-url="{{ url_for('cards.get_card') }}" data-settings-url="{{ url_for('pages.settings') }}"{% endblock %}
 {% block content %}
 <div class="container">
     <header>
         <h1>Anki AI Flashcard Clone</h1>
         <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
-        <a class="settings-link" href="{{ url_for('settings') }}">Settings</a>
+        <a class="settings-link" href="{{ url_for('pages.settings') }}">Settings</a>
     </header>
 
     <section id="deckMenu" class="deck-menu" aria-label="Deck menu">

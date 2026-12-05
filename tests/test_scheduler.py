@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from scheduler import (
+from anki_clone.scheduler import (
     answer_card,
     day_index,
     due_counts,
