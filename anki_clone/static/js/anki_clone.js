@@ -5,6 +5,7 @@
     let browseIndex = 0;
     let browseDeckName = '';
     let isBrowseMode = false;
+    let activeDeckPrompt = '';
     let studiedCount = 0;
     let studyCounts = null;
     let isSubmittingRating = false;
@@ -15,9 +16,10 @@
 
     const apiUrls = {
         decks: document.body.dataset.decksUrl,
-        card: document.body.dataset.cardUrl,
+        cardCache: document.body.dataset.cardCacheUrl,
         settings: document.body.dataset.settingsUrl
     };
+    const promptToken = document.body.dataset.promptToken;
     const deckUrl = (deckId) => `${apiUrls.decks}/${encodeURIComponent(deckId)}`;
     const studyUrl = (deckId) => `${deckUrl(deckId)}/study`;
     const browseUrl = (deckId) => `${deckUrl(deckId)}/browse`;
@@ -30,6 +32,8 @@
     const menuStatus = document.getElementById('menuStatus');
     const editorTitle = document.getElementById('editorTitle');
     const deckNameInput = document.getElementById('deckNameInput');
+    const deckPromptInput = document.getElementById('deckPromptInput');
+    const defaultDeckPrompt = deckPromptInput.value;
     const selectedFileLabel = document.getElementById('selectedFileLabel');
     const editorStatus = document.getElementById('editorStatus');
     const saveDeckBtn = document.getElementById('saveDeckBtn');
@@ -141,6 +145,7 @@
 
             pendingWords = words;
             selectedFileLabel.textContent = `${file.name}: ${words.length} word${words.length === 1 ? '' : 's'} ready.`;
+            saveDeckBtn.textContent = editingDeckId === null ? 'Save deck' : 'Add words';
             saveDeckBtn.disabled = false;
         };
         reader.onerror = () => {
@@ -186,16 +191,17 @@
 
     function openDeckEditor(deck = null) {
         editingDeckId = deck ? deck.id : null;
-        pendingWords = null;
+        pendingWords = deck ? deck.words : null;
         deckNameInput.value = deck ? deck.name : '';
+        deckPromptInput.value = deck ? deck.prompt : defaultDeckPrompt;
         editorTitle.textContent = deck ? 'Add words to deck' : 'Create deck';
         selectedFileLabel.textContent = deck
-            ? `This deck has ${deck.words.length} words. Upload a text file to add words; existing words and their notes are kept.`
+            ? `This deck has ${deck.words.length} words. Edit the prompt and save, or upload a text file to add words; existing words and their notes are kept.`
             : 'One word per line. Optional notes can follow a tab or " - ".';
         editorStatus.textContent = '';
         fileInput.value = '';
-        saveDeckBtn.disabled = true;
-        saveDeckBtn.textContent = deck ? 'Add words' : 'Save deck';
+        saveDeckBtn.disabled = !deck;
+        saveDeckBtn.textContent = 'Save deck';
         deckMenu.style.display = 'none';
         uploadSection.style.display = 'block';
     }
@@ -225,7 +231,7 @@
             editorStatus.textContent = 'Enter a deck name.';
             return;
         }
-        if (!pendingWords || pendingWords.length === 0) {
+        if (editingDeckId === null && (!pendingWords || pendingWords.length === 0)) {
             editorStatus.textContent = 'Choose a text file with at least one word.';
             return;
         }
@@ -237,7 +243,11 @@
             const response = await fetch(isUpdate ? deckUrl(editingDeckId) : apiUrls.decks, {
                 method: isUpdate ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, words: pendingWords })
+                body: JSON.stringify({
+                    name,
+                    words: pendingWords || [],
+                    prompt: deckPromptInput.value
+                })
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
@@ -246,7 +256,9 @@
             await loadDecks();
             if (!menuStatus.textContent) {
                 menuStatus.textContent = isUpdate
-                    ? `Added ${data.added_count} new word${data.added_count === 1 ? '' : 's'}; existing words were kept and duplicates skipped.`
+                    ? data.added_count
+                        ? `Added ${data.added_count} new word${data.added_count === 1 ? '' : 's'}; existing words were kept and duplicates skipped.`
+                        : `Saved "${data.name}". No new words were added.`
                     : `Created "${data.name}" with ${data.word_count} words.`;
             }
         } catch (err) {
@@ -288,6 +300,7 @@
         browseCards = [];
         browseDeckName = '';
         activeDeckId = study.deck.id;
+        activeDeckPrompt = study.deck.prompt;
         studyCounts = study.counts;
         studiedCount = 0;
         currentCard = null;
@@ -310,6 +323,7 @@
         browseCards = deck.cards;
         browseIndex = 0;
         browseDeckName = deck.deck.name;
+        activeDeckPrompt = deck.deck.prompt;
         currentCard = null;
         studyCounts = null;
         currentDeckNameEl.textContent = deck.deck.name;
@@ -350,6 +364,7 @@
         activeDeckId = null;
         browseCards = [];
         browseDeckName = '';
+        activeDeckPrompt = '';
         isBrowseMode = false;
         studyCounts = null;
         renderSchedulingDebug(null);
@@ -458,7 +473,9 @@
         const apiKey = localStorage.getItem('gemini_api_key')?.trim();
         const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
         const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
-        const cacheKey = `${model}|${useGrounding}|${card.front}`;
+        const prompt = activeDeckPrompt.replaceAll(promptToken, card.front)
+            + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
+        const cacheKey = `${model}|${useGrounding}|${prompt}`;
 
         modelBadge.textContent = `${model}${useGrounding ? ' + Google Search' : ''}`;
 
@@ -469,7 +486,16 @@
 
         if (!forceRefresh) {
             try {
-                const cacheRes = await fetch(`${apiUrls.card}?front=${encodeURIComponent(card.front)}`);
+                const cacheRes = await fetch(apiUrls.cardCache, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        front: card.front,
+                        prompt,
+                        model,
+                        grounding: useGrounding
+                    })
+                });
                 if (!cacheRes.ok) {
                     throw new Error(`Database cache request failed: HTTP ${cacheRes.status}`);
                 }
@@ -494,8 +520,6 @@
         aiOutput.innerHTML = `<span class="spinner"></span> Querying <strong>${model}</strong> for "${escapeHtml(card.front)}"...`;
         sourcesSection.style.display = 'none';
         sourcesList.innerHTML = '';
-
-        const prompt = `Explain the following flashcard term clearly and concisely for active study. Provide a brief definition, key details or context, and a short example if helpful:\n\nTerm: ${card.front}${card.customNote ? `\nNote: ${card.customNote}` : ''}`;
 
         const payload = {
             contents: [{
@@ -550,11 +574,14 @@
             let saveError = null;
 
             try {
-                const saveRes = await fetch(apiUrls.card, {
-                    method: 'POST',
+                const saveRes = await fetch(apiUrls.cardCache, {
+                    method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         front: card.front,
+                        prompt,
+                        model,
+                        grounding: useGrounding,
                         back: text,
                         sources
                     })

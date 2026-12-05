@@ -4,7 +4,7 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/anki_clone.css') }}">
 {% endblock %}
-{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-card-url="{{ url_for('cards.get_card') }}" data-settings-url="{{ url_for('pages.settings') }}"{% endblock %}
+{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-card-cache-url="{{ url_for('cards.lookup_card_cache') }}" data-settings-url="{{ url_for('pages.settings') }}" data-prompt-token="{{ prompt_token }}"{% endblock %}
 {% block content %}
 <div class="container">
     <header>
@@ -27,6 +27,11 @@
         <div class="editor-field">
             <label for="deckNameInput">Deck name</label>
             <input id="deckNameInput" class="deck-name-input" type="text" maxlength="100" placeholder="e.g. Biology Chapter 1">
+        </div>
+        <div class="editor-field">
+            <label for="deckPromptInput">AI explanation prompt</label>
+            <p class="prompt-help">Use <code>{{ prompt_token }}</code> where the card front should be inserted.</p>
+            <textarea id="deckPromptInput" class="deck-name-input prompt-input" rows="14" spellcheck="false">{{ default_prompt }}</textarea>
         </div>
         <div id="uploadDropZone" class="upload-box">
             <p class="upload-instructions">Click or drag a text file to add words to this deck</p>

@@ -40,3 +40,11 @@ def init_db() -> None:
     schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
     with closing(sqlite3.connect(current_app.config["DATABASE"])) as connection:
         connection.executescript(schema)
+        deck_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(decks)")
+        }
+        if "prompt" not in deck_columns:
+            connection.execute(
+                "ALTER TABLE decks ADD COLUMN prompt TEXT NOT NULL DEFAULT ''"
+            )
+            connection.commit()

@@ -8,6 +8,45 @@ def get_card(connection: sqlite3.Connection, front: str) -> sqlite3.Row | None:
     ).fetchone()
 
 
+def get_cached_explanation(
+    connection: sqlite3.Connection,
+    front: str,
+    prompt_hash: str,
+    model: str,
+    grounding: bool,
+) -> sqlite3.Row | None:
+    return connection.execute(
+        """
+            SELECT back, sources
+            FROM ai_card_cache
+            WHERE front = ? AND prompt_hash = ? AND model = ? AND grounding = ?
+        """,
+        (front, prompt_hash, model, int(grounding)),
+    ).fetchone()
+
+
+def save_cached_explanation(
+    connection: sqlite3.Connection,
+    front: str,
+    prompt_hash: str,
+    model: str,
+    grounding: bool,
+    back: str,
+    sources: str,
+) -> None:
+    connection.execute(
+        """
+            INSERT INTO ai_card_cache
+                (front, prompt_hash, model, grounding, back, sources)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(front, prompt_hash, model, grounding) DO UPDATE SET
+                back = excluded.back,
+                sources = excluded.sources
+        """,
+        (front, prompt_hash, model, int(grounding), back, sources),
+    )
+
+
 def save_card(
     connection: sqlite3.Connection,
     front: str,
@@ -34,15 +73,16 @@ def list_decks(connection: sqlite3.Connection) -> list[sqlite3.Row]:
 
 def get_deck(connection: sqlite3.Connection, deck_id: int) -> sqlite3.Row | None:
     return connection.execute(
-        "SELECT id, name, words FROM decks WHERE id = ?", (deck_id,)
+        "SELECT id, name, words, prompt FROM decks WHERE id = ?", (deck_id,)
     ).fetchone()
 
 
 def insert_deck(
-    connection: sqlite3.Connection, name: str, words: str
+    connection: sqlite3.Connection, name: str, words: str, prompt: str
 ) -> int:
     cursor = connection.execute(
-        "INSERT INTO decks (name, words) VALUES (?, ?)", (name, words)
+        "INSERT INTO decks (name, words, prompt) VALUES (?, ?, ?)",
+        (name, words, prompt),
     )
     deck_id = cursor.lastrowid
     if deck_id is None:
@@ -51,15 +91,19 @@ def insert_deck(
 
 
 def update_deck(
-    connection: sqlite3.Connection, deck_id: int, name: str, words: str
+    connection: sqlite3.Connection,
+    deck_id: int,
+    name: str,
+    words: str,
+    prompt: str,
 ) -> int:
     cursor = connection.execute(
         """
             UPDATE decks
-            SET name = ?, words = ?, updated_at = CURRENT_TIMESTAMP
+            SET name = ?, words = ?, prompt = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """,
-        (name, words, deck_id),
+        (name, words, prompt, deck_id),
     )
     return cursor.rowcount
 

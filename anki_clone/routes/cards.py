@@ -23,3 +23,26 @@ def save_card():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     return jsonify(result)
+
+
+@cards_bp.post("/api/card-cache")
+def lookup_card_cache():
+    try:
+        result = cards.get_cached_explanation(
+            get_db(), request.get_json(silent=True)
+        )
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify(result)
+
+
+@cards_bp.put("/api/card-cache")
+def save_card_cache():
+    try:
+        with transaction() as connection:
+            result = cards.save_cached_explanation(
+                connection, request.get_json(silent=True)
+            )
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify(result)

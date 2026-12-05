@@ -1,8 +1,11 @@
+import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 
 from anki_clone import create_app
+from anki_clone.services.prompts import DEFAULT_DECK_PROMPT
 
 
 class FlaskApplicationTests(unittest.TestCase):
@@ -21,13 +24,16 @@ class FlaskApplicationTests(unittest.TestCase):
         with self.client.get(path) as response:
             self.assertEqual(response.status_code, 200)
 
-    def create_deck(self, name="Biology", words=None):
+    def create_deck(self, name="Biology", words=None, prompt=None):
+        payload = {
+            "name": name,
+            "words": words or [{"front": "mitosis", "note": "cell division"}],
+        }
+        if prompt is not None:
+            payload["prompt"] = prompt
         response = self.client.post(
             "/api/decks",
-            json={
-                "name": name,
-                "words": words or [{"front": "mitosis", "note": "cell division"}],
-            },
+            json=payload,
         )
         self.assertEqual(response.status_code, 201)
         return response.get_json()
@@ -46,6 +52,8 @@ class FlaskApplicationTests(unittest.TestCase):
                 if page == "/":
                     self.assertIn('data-decks-url="/api/decks"', html)
                     self.assertIn('data-settings-url="/settings"', html)
+                    self.assertIn('data-card-cache-url="/api/card-cache"', html)
+                    self.assertIn("[INSERT TERM HERE]", html)
                 self.assert_asset_is_served(stylesheet)
                 self.assert_asset_is_served(script)
 
@@ -75,8 +83,61 @@ class FlaskApplicationTests(unittest.TestCase):
             },
         )
 
+    def test_deck_prompt_requires_term_placeholder(self):
+        response = self.client.post(
+            "/api/decks",
+            json={
+                "name": "Invalid prompt",
+                "words": [{"front": "RAG"}],
+                "prompt": "Explain this term without a placeholder.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("[INSERT TERM HERE]", response.get_json()["error"])
+
+    def test_explanation_cache_is_scoped_to_prompt_model_and_grounding(self):
+        context = {
+            "front": "RAG",
+            "prompt": "Explain [INSERT TERM HERE] for AI-500.",
+            "model": "gemma-4-26b-a4b-it",
+            "grounding": False,
+        }
+        lookup_url = "/api/card-cache"
+
+        self.assertEqual(
+            self.client.post(lookup_url, json=context).get_json(),
+            {"found": False},
+        )
+        self.assertEqual(
+            self.client.put(
+                lookup_url,
+                json={**context, "back": "Retrieval-augmented generation", "sources": []},
+            ).get_json(),
+            {"status": "saved"},
+        )
+        self.assertEqual(
+            self.client.post(lookup_url, json=context).get_json(),
+            {
+                "found": True,
+                "back": "Retrieval-augmented generation",
+                "sources": [],
+            },
+        )
+        for changed_context in (
+            {**context, "prompt": "Explain [INSERT TERM HERE] simply."},
+            {**context, "model": "gemini-2.5-flash"},
+            {**context, "grounding": True},
+        ):
+            with self.subTest(context=changed_context):
+                self.assertEqual(
+                    self.client.post(lookup_url, json=changed_context).get_json(),
+                    {"found": False},
+                )
+
     def test_deck_crud_preserves_existing_words_and_debug_browse(self):
-        deck = self.create_deck()
+        custom_prompt = "Define [INSERT TERM HERE] accurately for my course."
+        deck = self.create_deck(prompt=custom_prompt)
         deck_id = deck["id"]
 
         duplicate = self.client.post(
@@ -101,6 +162,7 @@ class FlaskApplicationTests(unittest.TestCase):
 
         deck_response = self.client.get(f"/api/decks/{deck_id}")
         self.assertEqual(deck_response.get_json()["name"], "Cell Biology")
+        self.assertEqual(deck_response.get_json()["prompt"], custom_prompt)
         self.assertEqual(
             deck_response.get_json()["words"][0],
             {"front": "mitosis", "note": "cell division"},
@@ -109,6 +171,7 @@ class FlaskApplicationTests(unittest.TestCase):
         browse = self.client.get(f"/api/decks/{deck_id}/browse?debug=1")
         self.assertEqual(browse.status_code, 200)
         self.assertEqual(len(browse.get_json()["cards"]), 2)
+        self.assertEqual(browse.get_json()["deck"]["prompt"], custom_prompt)
         self.assertEqual(
             browse.get_json()["cards"][0]["scheduling"]["created_at"],
             "Not initialized",
@@ -121,6 +184,7 @@ class FlaskApplicationTests(unittest.TestCase):
 
         initial = self.client.get(study_url + "?debug=1").get_json()
         self.assertEqual(initial["card"]["front"], "mitosis")
+        self.assertEqual(initial["deck"]["prompt"], DEFAULT_DECK_PROMPT)
         self.assertIn("scheduling", initial["card"])
 
         invalid_ease = self.client.post(
@@ -156,6 +220,39 @@ class FlaskApplicationTests(unittest.TestCase):
 
         self.assertEqual(decks, [])
         self.assertEqual(first["name"], "First")
+
+    def test_legacy_database_migrates_without_losing_decks(self):
+        database = Path(self.temp_dir.name) / "legacy.sqlite"
+        connection = sqlite3.connect(database)
+        try:
+            connection.execute(
+                """
+                    CREATE TABLE decks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        words TEXT NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                """
+            )
+            connection.execute(
+                "INSERT INTO decks (name, words) VALUES (?, ?)",
+                ("Legacy deck", json.dumps([{"front": "RAG", "note": ""}])),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        legacy_app = create_app(
+            {"TESTING": True, "DATABASE": str(database)}
+        )
+        with legacy_app.test_client() as client:
+            deck = client.get("/api/decks/1").get_json()
+
+        self.assertEqual(deck["name"], "Legacy deck")
+        self.assertEqual(deck["words"][0]["front"], "RAG")
+        self.assertEqual(deck["prompt"], DEFAULT_DECK_PROMPT)
 
 
 if __name__ == "__main__":

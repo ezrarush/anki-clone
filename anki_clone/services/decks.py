@@ -4,9 +4,12 @@ from typing import Any
 
 from .. import repositories
 from ..scheduler import new_card_schedule, schedule_debug_info
+from .prompts import DEFAULT_DECK_PROMPT, effective_prompt, validate_prompt
 
 
-def parse_deck_payload(data: Any) -> tuple[str, list[dict[str, str]]]:
+def parse_deck_payload(
+    data: Any,
+) -> tuple[str, list[dict[str, str]], str | None]:
     if not isinstance(data, dict):
         raise ValueError("JSON object required")
 
@@ -31,7 +34,8 @@ def parse_deck_payload(data: Any) -> tuple[str, list[dict[str, str]]]:
             raise ValueError("Word notes must be text")
         normalized_words.append({"front": front.strip(), "note": note.strip()})
 
-    return name.strip(), normalized_words
+    prompt = validate_prompt(data["prompt"]) if "prompt" in data else None
+    return name.strip(), normalized_words, prompt
 
 
 def list_decks(connection: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
@@ -59,26 +63,33 @@ def get_deck(
         "id": row["id"],
         "name": row["name"],
         "words": json.loads(row["words"]),
+        "prompt": effective_prompt(row["prompt"]),
     }
 
 
 def create_deck(
     connection: sqlite3.Connection, data: Any
 ) -> dict[str, Any]:
-    name, words = parse_deck_payload(data)
-    deck_id = repositories.insert_deck(connection, name, json.dumps(words))
-    return {"id": deck_id, "name": name, "words": words}
+    name, words, prompt = parse_deck_payload(data)
+    prompt = prompt or DEFAULT_DECK_PROMPT
+    deck_id = repositories.insert_deck(
+        connection, name, json.dumps(words), prompt
+    )
+    return {"id": deck_id, "name": name, "words": words, "prompt": prompt}
 
 
 def update_deck(
     connection: sqlite3.Connection, deck_id: int, data: Any
 ) -> dict[str, Any] | None:
-    name, incoming_words = parse_deck_payload(data)
+    name, incoming_words, submitted_prompt = parse_deck_payload(data)
     row = repositories.get_deck(connection, deck_id)
     if row is None:
         return None
 
     words = json.loads(row["words"])
+    prompt = effective_prompt(
+        submitted_prompt if submitted_prompt is not None else row["prompt"]
+    )
     seen_fronts = {word["front"].strip().casefold() for word in words}
     new_words = []
     for word in incoming_words:
@@ -88,11 +99,14 @@ def update_deck(
             new_words.append(word)
             seen_fronts.add(normalized_front)
 
-    repositories.update_deck(connection, deck_id, name, json.dumps(words))
+    repositories.update_deck(
+        connection, deck_id, name, json.dumps(words), prompt
+    )
     return {
         "id": deck_id,
         "name": name,
         "words": words,
+        "prompt": prompt,
         "added_count": len(new_words),
         "word_count": len(words),
     }
@@ -129,4 +143,11 @@ def browse_deck(
             card["scheduling"] = debug_info
         cards.append(card)
 
-    return {"deck": {"id": deck["id"], "name": deck["name"]}, "cards": cards}
+    return {
+        "deck": {
+            "id": deck["id"],
+            "name": deck["name"],
+            "prompt": effective_prompt(deck["prompt"]),
+        },
+        "cards": cards,
+    }

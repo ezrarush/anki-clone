@@ -9,6 +9,10 @@ The Flask package separates HTTP routes, application services, SQLite
 repositories, and the scheduler. Jinja templates and browser assets live inside
 the package under `anki_clone/templates/` and `anki_clone/static/`.
 
+Each deck stores its own AI explanation prompt. The deck editor starts with an
+AI-500-focused prompt and requires the `[INSERT TERM HERE]` token, which is
+replaced with the current card front before an explanation is requested.
+
 Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
 progress, repetitions, and lapses.

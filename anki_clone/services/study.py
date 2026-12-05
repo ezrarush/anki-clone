@@ -11,6 +11,7 @@ from ..scheduler import (
     schedule_debug_info,
     select_next_card,
 )
+from .prompts import effective_prompt
 
 
 class DeckNotFoundError(Exception):
@@ -63,7 +64,11 @@ def study_payload(
             card["scheduling"] = schedule_debug_info(selected, now)
 
     return {
-        "deck": {"id": deck_id, "name": deck["name"]},
+        "deck": {
+            "id": deck_id,
+            "name": deck["name"],
+            "prompt": effective_prompt(deck["prompt"]),
+        },
         "card": card,
         "counts": due_counts(cards, now),
         "reps": reps,
