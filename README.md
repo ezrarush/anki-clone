@@ -5,6 +5,9 @@ the app, start a deck, reveal a card, then choose Again, Hard, Good, or Easy.
 Ratings are saved immediately, so due dates and learning progress survive
 restarts.
 
+Jinja templates live in `templates/`, and page-specific CSS and JavaScript live
+in `static/`.
+
 Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
 progress, repetitions, and lapses.

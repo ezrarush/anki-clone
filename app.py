@@ -1,7 +1,8 @@
 import json
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, render_template, request
 
 from scheduler import (
     answer_card,
@@ -11,12 +12,12 @@ from scheduler import (
     select_next_card,
 )
 
-app = Flask(__name__, static_folder='.')
+app = Flask(__name__)
 DB_FILE = 'flashcards.db'
 
 
 def init_db():
-  with sqlite3.connect(DB_FILE) as conn:
+  with closing(sqlite3.connect(DB_FILE)) as conn, conn:
     conn.execute("""
             CREATE TABLE IF NOT EXISTS cards (
                 front TEXT PRIMARY KEY,
@@ -180,12 +181,12 @@ def parse_deck_payload(data):
 
 @app.route('/')
 def index():
-  return send_from_directory('.', 'anki_clone.html')
+  return render_template('anki_clone.html')
 
 
 @app.route('/settings')
 def settings():
-  return send_from_directory('.', 'settings.html')
+  return render_template('settings.html')
 
 
 @app.route('/api/card', methods=['GET'])

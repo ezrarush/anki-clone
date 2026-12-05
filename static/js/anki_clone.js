@@ -1,565 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anki Clone - AI Flashcard Driller (Gemma 4 Edition)</title>
-    <style>
-        :root {
-            --bg-color: #0e1117;
-            --card-bg: #161b22;
-            --text-main: #c9d1d9;
-            --text-muted: #8b949e;
-            --border-color: #30363d;
-            --accent-color: #58a6ff;
-            --success-color: #238636;
-            --warning-color: #d29922;
-            --danger-color: #da3633;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 650px;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-        }
-
-        header {
-            text-align: center;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 12px;
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 24px;
-            color: var(--accent-color);
-        }
-
-        .subtitle {
-            margin: 4px 0 0 0;
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        .settings-link {
-            display: inline-block;
-            margin-top: 12px;
-            color: var(--accent-color);
-            font-size: 14px;
-            text-decoration: none;
-        }
-
-        .settings-link:hover {
-            text-decoration: underline;
-        }
-
-        .deck-menu,
-        .editor-panel {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 18px;
-        }
-
-        .deck-menu-heading,
-        .deck-item,
-        .editor-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .deck-menu-heading h2,
-        .editor-panel h2 {
-            margin: 0;
-            font-size: 18px;
-        }
-
-        .deck-list {
-            display: grid;
-            gap: 10px;
-            margin-top: 16px;
-        }
-
-        .deck-item {
-            padding: 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            background: var(--bg-color);
-        }
-
-        .deck-name {
-            display: block;
-            margin-bottom: 4px;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-
-        .deck-count,
-        .menu-status,
-        .editor-status {
-            color: var(--text-muted);
-            font-size: 12px;
-        }
-
-        .deck-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .deck-actions .btn {
-            padding: 8px 10px;
-        }
-
-        .menu-status:empty,
-        .editor-status:empty {
-            display: none;
-        }
-
-        .editor-panel {
-            display: none;
-        }
-
-        .editor-panel h2 {
-            margin-bottom: 16px;
-        }
-
-        .editor-field {
-            display: grid;
-            gap: 6px;
-            margin-bottom: 14px;
-        }
-
-        .editor-field label {
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .deck-name-input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 10px 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            background: var(--bg-color);
-            color: var(--text-main);
-            font-size: 14px;
-        }
-
-        .stats-bar {
-            display: none;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 14px;
-            color: var(--text-muted);
-            background: var(--card-bg);
-            padding: 10px 15px;
-            border-radius: 6px;
-            border: 1px solid var(--border-color);
-        }
-
-        .upload-box {
-            border: 2px dashed var(--border-color);
-            padding: 30px;
-            text-align: center;
-            border-radius: 8px;
-            background: var(--card-bg);
-            cursor: pointer;
-            transition: border-color 0.2s;
-        }
-
-        .upload-box:hover {
-            border-color: var(--accent-color);
-        }
-
-        .upload-box {
-            margin-bottom: 14px;
-            cursor: pointer;
-        }
-
-        #fileInput {
-            display: none;
-        }
-
-        .editor-actions {
-            justify-content: flex-start;
-        }
-
-        .btn:disabled {
-            cursor: not-allowed;
-            opacity: 0.5;
-        }
-
-        .flashcard-wrapper {
-            perspective: 1000px;
-            width: 100%;
-            min-height: 320px;
-            display: none;
-        }
-
-        .flashcard-wrapper.is-flipped,
-        .flashcard-wrapper.is-flipped .flashcard {
-            min-height: 460px;
-        }
-
-        .flashcard {
-            width: 100%;
-            min-height: 320px;
-            position: relative;
-            transform-style: preserve-3d;
-            transition: transform 0.4s;
-            cursor: pointer;
-        }
-
-        .flashcard.flipped {
-            transform: rotateY(180deg);
-        }
-
-        .card-face {
-            position: absolute;
-            width: 100%;
-            min-height: 320px;
-            backface-visibility: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            padding: 24px;
-            box-sizing: border-box;
-            text-align: center;
-        }
-
-        .card-front {
-            background-color: var(--card-bg);
-            font-size: 24px;
-            font-weight: 600;
-        }
-
-        .card-back {
-            background-color: #1f242c;
-            transform: rotateY(180deg);
-            justify-content: flex-start;
-            align-items: flex-start;
-            text-align: left;
-            overflow-y: auto;
-            max-height: 460px;
-        }
-
-        .back-header {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-            font-size: 12px;
-            color: var(--accent-color);
-            font-weight: 600;
-        }
-
-        .btn-mini {
-            background: #21262d;
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            border-radius: 4px;
-            padding: 4px 8px;
-            font-size: 11px;
-            cursor: pointer;
-        }
-
-        .btn-mini:hover {
-            border-color: var(--accent-color);
-        }
-
-        .ai-output {
-            font-size: 15px;
-            line-height: 1.55;
-            width: 100%;
-            word-wrap: break-word;
-            margin-bottom: 24px;
-        }
-
-        .ai-output p {
-            margin: 0 0 10px 0;
-        }
-
-        .ai-output ul {
-            margin: 0 0 10px 0;
-            padding-left: 20px;
-        }
-
-        .ai-output li {
-            margin-bottom: 5px;
-        }
-
-        .ai-output code {
-            background: rgba(110, 118, 129, 0.25);
-            padding: 2px 5px;
-            border-radius: 4px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 13px;
-        }
-
-        .sources-section {
-            width: 100%;
-            border-top: 1px solid var(--border-color);
-            padding-top: 10px;
-            margin-top: auto;
-            margin-bottom: 20px;
-            font-size: 12px;
-            display: none;
-        }
-
-        .sources-section a {
-            color: var(--accent-color);
-            text-decoration: none;
-            display: inline-block;
-            margin-right: 10px;
-            margin-top: 4px;
-        }
-
-        .sources-section a:hover {
-            text-decoration: underline;
-        }
-
-        .hint {
-            font-size: 12px;
-            color: var(--text-muted);
-            position: absolute;
-            bottom: 10px;
-            left: 0;
-            right: 0;
-            text-align: center;
-        }
-
-        .controls {
-            display: none;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-            width: 100%;
-        }
-
-        .schedule-debug {
-            margin-top: 12px;
-            padding: 12px;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            background: var(--card-bg);
-            color: var(--text-muted);
-            font-size: 12px;
-        }
-
-        .schedule-debug summary {
-            color: var(--accent-color);
-            cursor: pointer;
-            font-weight: 600;
-        }
-
-        .schedule-debug dl {
-            display: grid;
-            grid-template-columns: max-content 1fr;
-            gap: 6px 12px;
-            margin: 12px 0 0;
-        }
-
-        .schedule-debug dd {
-            margin: 0;
-            color: var(--text-main);
-            overflow-wrap: anywhere;
-        }
-
-        .browse-position {
-            grid-column: span 2;
-            align-self: center;
-            color: var(--text-main);
-            text-align: center;
-        }
-
-        .browse-controls .browse-nav-btn {
-            grid-column: span 1;
-        }
-
-        .browse-back {
-            grid-column: span 4;
-        }
-
-        .btn {
-            padding: 12px;
-            border: none;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            color: #fff;
-            transition: opacity 0.2s;
-            font-size: 13px;
-        }
-
-        .btn:hover {
-            opacity: 0.85;
-        }
-
-        .btn-again { background-color: var(--danger-color); }
-        .btn-hard { background-color: var(--warning-color); }
-        .btn-good { background-color: var(--accent-color); }
-        .btn-easy { background-color: var(--success-color); }
-
-        .btn-show {
-            grid-column: span 4;
-            background-color: #21262d;
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            font-size: 15px;
-        }
-
-        .completion-message {
-            display: none;
-            text-align: center;
-            padding: 40px;
-            background: var(--card-bg);
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-        }
-
-        @media (max-width: 520px) {
-            .deck-item {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-
-            .stats-bar {
-                align-items: flex-start;
-                flex-direction: column;
-                gap: 10px;
-            }
-        }
-
-        .spinner {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            border: 2px solid var(--text-muted);
-            border-top-color: var(--accent-color);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            vertical-align: middle;
-            margin-right: 6px;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-    </style>
-</head>
-<body>
-
-<div class="container">
-    <header>
-        <h1>Anki AI Flashcard Clone</h1>
-        <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
-        <a class="settings-link" href="/settings">Settings</a>
-    </header>
-
-    <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
-        <div class="deck-menu-heading">
-            <h2>Your decks</h2>
-            <button id="createDeckBtn" class="btn btn-good" type="button">Create deck</button>
-        </div>
-        <p id="menuStatus" class="menu-status" role="status" aria-live="polite"></p>
-        <div id="deckList" class="deck-list"></div>
-    </section>
-
-    <section id="uploadSection" class="editor-panel" aria-label="Create or update deck">
-        <h2 id="editorTitle">Create deck</h2>
-        <div class="editor-field">
-            <label for="deckNameInput">Deck name</label>
-            <input id="deckNameInput" class="deck-name-input" type="text" maxlength="100" placeholder="e.g. Biology Chapter 1">
-        </div>
-        <div id="uploadDropZone" class="upload-box">
-            <p style="margin: 0 0 6px 0; font-weight: 600;">Click or drag a text file to add words to this deck</p>
-            <p id="selectedFileLabel" style="margin: 0; font-size: 12px; color: var(--text-muted);">One word per line. Optional notes can follow a tab or " - ".</p>
-            <input type="file" id="fileInput" accept=".txt,text/plain">
-        </div>
-        <p id="editorStatus" class="editor-status" role="status" aria-live="polite"></p>
-        <div class="editor-actions">
-            <button id="saveDeckBtn" class="btn btn-good" type="button" disabled>Save deck</button>
-            <button id="cancelEditorBtn" class="btn btn-show" type="button">Cancel</button>
-        </div>
-    </section>
-
-    <div id="statsBar" class="stats-bar">
-        <strong id="currentDeckName"></strong>
-        <span>Remaining: <span id="remainingCount">0</span></span>
-        <span>Studied: <span id="studiedCount">0</span></span>
-        <button class="btn-mini" type="button" onclick="returnToDeckMenu()">Decks</button>
-    </div>
-
-    <div id="cardWrapper" class="flashcard-wrapper">
-        <div id="flashcard" class="flashcard" onclick="flipCard(event)">
-            <div class="card-face card-front">
-                <div id="frontText">Front Text</div>
-                <div class="hint">Click card or press Space to explain &amp; flip</div>
-            </div>
-            <div class="card-face card-back">
-                <div class="back-header">
-                    <span id="modelBadge">Gemma 4 Explanation</span>
-                    <button class="btn-mini" onclick="rerunQuery(event)">Re-run</button>
-                </div>
-                <div id="aiOutput" class="ai-output">Flip card to generate explanation...</div>
-                <div id="sourcesSection" class="sources-section">
-                    <strong>Google Search Sources:</strong>
-                    <div id="sourcesList"></div>
-                </div>
-                <div class="hint">Click to flip back</div>
-            </div>
-        </div>
-    </div>
-
-    <div id="controlsSection" class="controls">
-        <button id="showBtn" class="btn btn-show" onclick="flipCard()">Show Answer (Gemma 4)</button>
-        <button id="againBtn" class="btn btn-again" style="display:none;" onclick="handleRating('again')">Again (1)</button>
-        <button id="hardBtn" class="btn btn-hard" style="display:none;" onclick="handleRating('hard')">Hard (2)</button>
-        <button id="goodBtn" class="btn btn-good" style="display:none;" onclick="handleRating('good')">Good (3)</button>
-        <button id="easyBtn" class="btn btn-easy" style="display:none;" onclick="handleRating('easy')">Easy (4)</button>
-    </div>
-    <div id="browseControls" class="controls browse-controls" style="display:none;">
-        <button id="browsePrevBtn" class="btn btn-show browse-nav-btn" type="button">Previous</button>
-        <span id="browsePosition" class="browse-position"></span>
-        <button id="browseNextBtn" class="btn btn-show browse-nav-btn" type="button">Next</button>
-        <button id="browseBackBtn" class="btn btn-show browse-back" type="button">Back to decks</button>
-    </div>
-    <details id="scheduleDebugPanel" class="schedule-debug" style="display:none;">
-        <summary>Scheduling debug information</summary>
-        <dl id="scheduleDebugDetails"></dl>
-    </details>
-    <p id="studyStatus" class="menu-status" role="status" aria-live="polite"></p>
-
-    <div id="completionSection" class="completion-message">
-        <h2>Session Completed!</h2>
-        <p id="completionText">You have reviewed all the cards in this deck.</p>
-        <button class="btn btn-good" onclick="returnToDeckMenu()">Back to decks</button>
-    </div>
-</div>
-
-<script>
+(() => {
     let currentCard = null;
     let activeDeckId = null;
     let browseCards = [];
@@ -573,6 +12,15 @@
     let editingDeckId = null;
     let pendingWords = null;
     const responseCache = {};
+
+    const apiUrls = {
+        decks: document.body.dataset.decksUrl,
+        card: document.body.dataset.cardUrl,
+        settings: document.body.dataset.settingsUrl
+    };
+    const deckUrl = (deckId) => `${apiUrls.decks}/${encodeURIComponent(deckId)}`;
+    const studyUrl = (deckId) => `${deckUrl(deckId)}/study`;
+    const browseUrl = (deckId) => `${deckUrl(deckId)}/browse`;
 
     const fileInput = document.getElementById('fileInput');
     const uploadDropZone = document.getElementById('uploadDropZone');
@@ -617,12 +65,32 @@
         document.getElementById('easyBtn')
     ];
 
+    const ratingActions = ['again', 'hard', 'good', 'easy'];
     document.getElementById('createDeckBtn').addEventListener('click', () => openDeckEditor());
     document.getElementById('cancelEditorBtn').addEventListener('click', closeDeckEditor);
+    document.getElementById('returnToDeckMenuBtn').addEventListener('click', returnToDeckMenu);
+    document.getElementById('completionBackBtn').addEventListener('click', returnToDeckMenu);
+    document.getElementById('showBtn').addEventListener('click', () => flipCard());
+    document.getElementById('rerunQueryBtn').addEventListener('click', rerunQuery);
+    flashcard.addEventListener('click', flipCard);
     browsePrevBtn.addEventListener('click', () => showBrowseCard(browseIndex - 1));
     browseNextBtn.addEventListener('click', () => showBrowseCard(browseIndex + 1));
     browseBackBtn.addEventListener('click', returnToDeckMenu);
     saveDeckBtn.addEventListener('click', saveDeck);
+    ratingBtns.forEach((button, index) => {
+        button.addEventListener('click', () => handleRating(ratingActions[index]));
+    });
+    deckList.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+
+        const deckId = Number(button.dataset.deckId);
+        if (!Number.isInteger(deckId)) return;
+        if (button.dataset.action === 'start') startDeck(deckId);
+        if (button.dataset.action === 'browse') browseDeck(deckId);
+        if (button.dataset.action === 'edit') editDeck(deckId);
+    });
     fileInput.addEventListener('change', () => {
         const file = fileInput.files[0];
         if (file) readDeckFile(file);
@@ -635,16 +103,16 @@
 
     uploadDropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        uploadDropZone.style.borderColor = 'var(--accent-color)';
+        uploadDropZone.classList.add('is-dragging');
     });
 
     uploadDropZone.addEventListener('dragleave', () => {
-        uploadDropZone.style.borderColor = 'var(--border-color)';
+        uploadDropZone.classList.remove('is-dragging');
     });
 
     uploadDropZone.addEventListener('drop', (e) => {
         e.preventDefault();
-        uploadDropZone.style.borderColor = 'var(--border-color)';
+        uploadDropZone.classList.remove('is-dragging');
         if (e.dataTransfer.files.length > 0) {
             readDeckFile(e.dataTransfer.files[0]);
         }
@@ -685,7 +153,7 @@
         menuStatus.textContent = 'Loading decks...';
         deckList.innerHTML = '';
         try {
-            const response = await fetch('/api/decks');
+            const response = await fetch(apiUrls.decks);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             renderDecks(data.decks || []);
@@ -708,9 +176,9 @@
                     <span class="deck-count">${deck.word_count} word${deck.word_count === 1 ? '' : 's'}</span>
                 </div>
                 <div class="deck-actions">
-                    <button class="btn btn-good" type="button" onclick="startDeck(${deck.id})">Start</button>
-                    <button class="btn btn-show" type="button" onclick="browseDeck(${deck.id})">Browse</button>
-                    <button class="btn btn-show" type="button" onclick="editDeck(${deck.id})">Update word list</button>
+                    <button class="btn btn-good" type="button" data-action="start" data-deck-id="${deck.id}">Start</button>
+                    <button class="btn btn-show" type="button" data-action="browse" data-deck-id="${deck.id}">Browse</button>
+                    <button class="btn btn-show" type="button" data-action="edit" data-deck-id="${deck.id}">Update word list</button>
                 </div>
             </article>
         `).join('');
@@ -741,7 +209,7 @@
     async function editDeck(deckId) {
         menuStatus.textContent = 'Loading deck...';
         try {
-            const response = await fetch(`/api/decks/${deckId}`);
+            const response = await fetch(deckUrl(deckId));
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             menuStatus.textContent = '';
@@ -766,7 +234,7 @@
         editorStatus.textContent = 'Saving deck...';
         const isUpdate = editingDeckId !== null;
         try {
-            const response = await fetch(isUpdate ? `/api/decks/${editingDeckId}` : '/api/decks', {
+            const response = await fetch(isUpdate ? deckUrl(editingDeckId) : apiUrls.decks, {
                 method: isUpdate ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name, words: pendingWords })
@@ -792,7 +260,7 @@
         schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
         const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
         try {
-            const response = await fetch(`/api/decks/${deckId}/study${debugQuery}`);
+            const response = await fetch(`${studyUrl(deckId)}${debugQuery}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             startSession(data);
@@ -806,7 +274,7 @@
         schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
         const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
         try {
-            const response = await fetch(`/api/decks/${deckId}/browse${debugQuery}`);
+            const response = await fetch(`${browseUrl(deckId)}${debugQuery}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             startBrowsing(data);
@@ -1001,7 +469,7 @@
 
         if (!forceRefresh) {
             try {
-                const cacheRes = await fetch(`/api/card?front=${encodeURIComponent(card.front)}`);
+                const cacheRes = await fetch(`${apiUrls.card}?front=${encodeURIComponent(card.front)}`);
                 if (!cacheRes.ok) {
                     throw new Error(`Database cache request failed: HTTP ${cacheRes.status}`);
                 }
@@ -1014,12 +482,12 @@
                     return;
                 }
             } catch (err) {
-                aiOutput.innerHTML = `<span style="color: var(--danger-color);"><strong>Database Cache Error:</strong> ${escapeHtml(err.message)}</span>`;
+                aiOutput.innerHTML = `<span class="error-message"><strong>Database Cache Error:</strong> ${escapeHtml(err.message)}</span>`;
             }
         }
 
         if (!apiKey) {
-            aiOutput.innerHTML = '<span style="color: var(--warning-color);">Add your API key on the <a href="/settings" style="color: var(--accent-color);">Settings page</a> first.</span>';
+            aiOutput.innerHTML = `<span class="warning-message">Add your API key on the <a class="settings-inline-link" href="${apiUrls.settings}">Settings page</a> first.</span>`;
             return;
         }
 
@@ -1082,7 +550,7 @@
             let saveError = null;
 
             try {
-                const saveRes = await fetch('/api/card', {
+                const saveRes = await fetch(apiUrls.card, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1104,12 +572,12 @@
             if (saveError) {
                 aiOutput.insertAdjacentHTML(
                     'beforeend',
-                    `<p style="color: var(--danger-color);"><strong>Database Save Error:</strong> ${escapeHtml(saveError)}</p>`
+                    `<p class="error-message"><strong>Database Save Error:</strong> ${escapeHtml(saveError)}</p>`
                 );
             }
 
         } catch (err) {
-            aiOutput.innerHTML = `<span style="color: var(--danger-color);"><strong>AI Request Error:</strong> ${escapeHtml(err.message)}</span>`;
+            aiOutput.innerHTML = `<span class="error-message"><strong>AI Request Error:</strong> ${escapeHtml(err.message)}</span>`;
         }
     }
 
@@ -1162,7 +630,7 @@
         studyStatus.textContent = 'Saving review...';
         try {
             const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
-            const response = await fetch(`/api/decks/${encodeURIComponent(activeDeckId)}/study${debugQuery}`, {
+            const response = await fetch(`${studyUrl(activeDeckId)}${debugQuery}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ front: currentCard.front, ease })
@@ -1204,6 +672,4 @@
             if (e.key === '4') handleRating('easy');
         }
     });
-</script>
-</body>
-</html>
+})();

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Anki Clone - AI Flashcard Driller (Gemma 4 Edition){% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/anki_clone.css') }}">
+{% endblock %}
+{% block body_attributes %} data-decks-url="{{ url_for('list_decks') }}" data-card-url="{{ url_for('get_card') }}" data-settings-url="{{ url_for('settings') }}"{% endblock %}
+{% block content %}
+<div class="container">
+    <header>
+        <h1>Anki AI Flashcard Clone</h1>
+        <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
+        <a class="settings-link" href="{{ url_for('settings') }}">Settings</a>
+    </header>
+
+    <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
+        <div class="deck-menu-heading">
+            <h2>Your decks</h2>
+            <button id="createDeckBtn" class="btn btn-good" type="button">Create deck</button>
+        </div>
+        <p id="menuStatus" class="menu-status" role="status" aria-live="polite"></p>
+        <div id="deckList" class="deck-list"></div>
+    </section>
+
+    <section id="uploadSection" class="editor-panel" aria-label="Create or update deck">
+        <h2 id="editorTitle">Create deck</h2>
+        <div class="editor-field">
+            <label for="deckNameInput">Deck name</label>
+            <input id="deckNameInput" class="deck-name-input" type="text" maxlength="100" placeholder="e.g. Biology Chapter 1">
+        </div>
+        <div id="uploadDropZone" class="upload-box">
+            <p class="upload-instructions">Click or drag a text file to add words to this deck</p>
+            <p id="selectedFileLabel" class="selected-file-label">One word per line. Optional notes can follow a tab or " - ".</p>
+            <input type="file" id="fileInput" accept=".txt,text/plain">
+        </div>
+        <p id="editorStatus" class="editor-status" role="status" aria-live="polite"></p>
+        <div class="editor-actions">
+            <button id="saveDeckBtn" class="btn btn-good" type="button" disabled>Save deck</button>
+            <button id="cancelEditorBtn" class="btn btn-show" type="button">Cancel</button>
+        </div>
+    </section>
+
+    <div id="statsBar" class="stats-bar">
+        <strong id="currentDeckName"></strong>
+        <span>Remaining: <span id="remainingCount">0</span></span>
+        <span>Studied: <span id="studiedCount">0</span></span>
+        <button id="returnToDeckMenuBtn" class="btn-mini" type="button">Decks</button>
+    </div>
+
+    <div id="cardWrapper" class="flashcard-wrapper">
+        <div id="flashcard" class="flashcard">
+            <div class="card-face card-front">
+                <div id="frontText">Front Text</div>
+                <div class="hint">Click card or press Space to explain &amp; flip</div>
+            </div>
+            <div class="card-face card-back">
+                <div class="back-header">
+                    <span id="modelBadge">Gemma 4 Explanation</span>
+                    <button id="rerunQueryBtn" class="btn-mini" type="button">Re-run</button>
+                </div>
+                <div id="aiOutput" class="ai-output">Flip card to generate explanation...</div>
+                <div id="sourcesSection" class="sources-section">
+                    <strong>Google Search Sources:</strong>
+                    <div id="sourcesList"></div>
+                </div>
+                <div class="hint">Click to flip back</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controlsSection" class="controls">
+        <button id="showBtn" class="btn btn-show" type="button">Show Answer (Gemma 4)</button>
+        <button id="againBtn" class="btn btn-again rating-button" type="button">Again (1)</button>
+        <button id="hardBtn" class="btn btn-hard rating-button" type="button">Hard (2)</button>
+        <button id="goodBtn" class="btn btn-good rating-button" type="button">Good (3)</button>
+        <button id="easyBtn" class="btn btn-easy rating-button" type="button">Easy (4)</button>
+    </div>
+    <div id="browseControls" class="controls browse-controls">
+        <button id="browsePrevBtn" class="btn btn-show browse-nav-btn" type="button">Previous</button>
+        <span id="browsePosition" class="browse-position"></span>
+        <button id="browseNextBtn" class="btn btn-show browse-nav-btn" type="button">Next</button>
+        <button id="browseBackBtn" class="btn btn-show browse-back" type="button">Back to decks</button>
+    </div>
+    <details id="scheduleDebugPanel" class="schedule-debug">
+        <summary>Scheduling debug information</summary>
+        <dl id="scheduleDebugDetails"></dl>
+    </details>
+    <p id="studyStatus" class="menu-status" role="status" aria-live="polite"></p>
+
+    <div id="completionSection" class="completion-message">
+        <h2>Session Completed!</h2>
+        <p id="completionText">You have reviewed all the cards in this deck.</p>
+        <button id="completionBackBtn" class="btn btn-good" type="button">Back to decks</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script defer src="{{ url_for('static', filename='js/anki_clone.js') }}"></script>
+{% endblock %}

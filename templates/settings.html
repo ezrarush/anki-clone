@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Anki AI Flashcard Clone{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+{% endblock %}
+{% block content %}
+    <main class="container">
+        <header>
+            <h1>Settings</h1>
+            <p class="subtitle">Configure flashcard explanations and study diagnostics.</p>
+        </header>
+
+        <section class="settings-panel" aria-label="AI settings">
+            <div class="field">
+                <label for="apiKeyInput">Google AI Studio API Key</label>
+                <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Enter your API key">
+                <p class="settings-note">Stored only in this browser. Uses the <code>x-goog-api-key</code> request header.</p>
+            </div>
+
+            <div class="field">
+                <label for="modelSelect">AI Model</label>
+                <select id="modelSelect">
+                    <option value="gemma-4-26b-a4b-it">gemma-4-26b-a4b-it (Fast MoE - Free Tier)</option>
+                    <option value="gemma-4-31b-it">gemma-4-31b-it (Dense 31B - Free Tier)</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash (Optional)</option>
+                </select>
+            </div>
+
+            <label class="checkbox-row" for="groundingToggle">
+                <input type="checkbox" id="groundingToggle">
+                <span>Enable Google Search Grounding. Search Grounding works with supported Gemini models, not Gemma models.</span>
+            </label>
+
+            <label class="checkbox-row" for="scheduleDebugToggle">
+                <input type="checkbox" id="scheduleDebugToggle">
+                <span>Show scheduling debug information while studying, including queue, due time, interval, ease factor, steps, repetitions, and lapses.</span>
+            </label>
+
+            <div class="actions">
+                <button id="saveSettingsBtn" class="btn-save" type="button">Save Settings</button>
+                <span id="saveStatus" role="status" aria-live="polite"></span>
+            </div>
+        </section>
+
+        <a class="back-link" href="{{ url_for('index') }}">Back to flashcards</a>
+    </main>
+{% endblock %}
+
+{% block scripts %}
+    <script defer src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}
