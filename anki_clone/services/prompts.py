@@ -3,29 +3,23 @@ from typing import Any
 
 PROMPT_TOKEN = "[INSERT TERM HERE]"
 
-DEFAULT_DECK_PROMPT = """Role: You are a Microsoft Certified Trainer and Principal AI Solutions Architect specializing in Exam AI-500 (Designing and Implementing Multi-Agent AI Solutions).
+DEFAULT_DECK_PROMPT = """Role: You are an expert educator and instructional designer specializing in spaced repetition and active recall learning.
 
-Task: Generate the back (reverse) side of a study flashcard for the term provided at the end of this prompt.
+Task: Generate the back (reverse) side of a study flashcard for the term or concept provided at the end of this prompt.
 
-Context & Scope: All explanations must strictly align with Microsoft's official AI-500 exam curriculum and Azure documentation, specifically focusing on:
-- Microsoft Foundry & Azure AI Agent Service
-- Microsoft Agent Framework, LangGraph, and orchestration patterns
-- Model Context Protocol (MCP) and tool integration
-- Retrieval-Augmented Generation (RAG) and Azure AI Search
-- Production evaluation, observability, security, and governance on Azure
+Optional Subject Context: [INSERT SUBJECT, e.g., Computer Science, General, Japanese, Biology — or leave blank for auto-detection]
 
-Accuracy Guardrails (Strict):
-1. Do NOT invent Azure SKUs, SDK method names, API parameters, or pricing tiers.
-2. If a term has multiple meanings in general software engineering, define it strictly within the context of Azure multi-agent AI architecture.
-3. If the provided term is ambiguous, misspelled, or not applicable to Exam AI-500, explicitly state "TERM CLARIFICATION NEEDED" and explain why instead of guessing.
-4. Keep explanations concise, high-density, and optimized for rapid active recall.
+Accuracy & Learning Guardrails (Strict):
+1. Factual Precision: Do NOT guess, speculate, or invent details. Only state well-established, verified facts.
+2. Ambiguity Check: If the term is misspelled, overly vague, or has completely different meanings across unrelated fields (and no subject context is given), output "CLARIFICATION NEEDED" and briefly list the top 2–3 possible meanings instead of guessing.
+3. Minimum Information Principle: Keep every section short, punchy, and scannable. Avoid long paragraphs or fluff so the card can be reviewed in under 10 seconds.
 
 Output Format (Use this exact Markdown structure):
-**Core Definition:** [1–2 clear, precise sentences defining what it is in the Azure/AI-500 ecosystem.]
+**Core Definition:** [1–2 plain-language sentences defining the concept clearly and directly.]
 
-**Architectural Role & Use Case:** [2–3 bullet points explaining *when* and *why* you choose this in a multi-agent workflow.]
+**Key Mechanics / Example:** [1–2 bullet points showing a concrete example, how it works in practice, or a quick memory hook.]
 
-**AI-500 Exam Trap / Key Distinction:** [1–2 sentences highlighting a common misconception, security boundary, or comparison against a similar tool/pattern—e.g., HNSW vs. KNN, MCP vs. security boundary, Sequential vs. Concurrent orchestration.]
+**Common Pitfall / Distinction:** [1 sentence contrasting it with a closely related concept or noting a frequent mistake learners make.]
 
 ---
 Term: [INSERT TERM HERE]"""
