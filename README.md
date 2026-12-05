@@ -28,5 +28,5 @@ cards, reviews, day-learning cards, remaining new cards, and cards in the
 learning-ahead window. Card schedules are stored per deck, so identical fronts
 in different decks can be studied independently.
 
-Run the app with `uv run python app.py` and tests with
-`uv run python -m unittest discover -s tests`.
+Run the app with Flask's CLI using `uv run flask --app app run --debug`. Run
+tests with `uv run python -m unittest discover -s tests`.
