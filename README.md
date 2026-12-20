@@ -13,6 +13,12 @@ Each deck stores its own AI explanation prompt. The deck editor starts with an
 AI-500-focused prompt and requires the `[INSERT TERM HERE]` token, which is
 replaced with the current card front before an explanation is requested.
 
+Uploaded term lists can mark tags with double asterisks, such as
+`Azure Active Directory (Azure AD) **LEGACY**`. Tags are stored with the card
+and shown as badges on its front. LEGACY cards are excluded from study sessions
+by default; enable **Include LEGACY** for a deck before selecting **Start** to
+include them.
+
 Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
 progress, repetitions, and lapses.

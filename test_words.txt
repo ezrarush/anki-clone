@@ -1,3 +1,9 @@
 Local Security Authority Subsystem Service (LSASS)
 Protected Process Light (PPL)
 Pass-the-Hash (PtH)
+Windows Server Update Services **LEGACY**
+Cortana **LEGACY** **REPLACED:Copilot**
+Azure Active Directory (Azure AD) **LEGACY**
+System Center Configuration Manager (SCCM) **LEGACY**
+Microsoft Entra ID
+Microsoft Intune

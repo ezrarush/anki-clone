@@ -6,6 +6,7 @@
     let browseDeckName = '';
     let isBrowseMode = false;
     let activeDeckPrompt = '';
+    let activeIncludeLegacy = false;
     let studiedCount = 0;
     let studyCounts = null;
     let isSubmittingRating = false;
@@ -53,6 +54,7 @@
     const flashcard = document.getElementById('flashcard');
 
     const frontText = document.getElementById('frontText');
+    const frontTags = document.getElementById('frontTags');
     const aiOutput = document.getElementById('aiOutput');
     const modelBadge = document.getElementById('modelBadge');
     const sourcesSection = document.getElementById('sourcesSection');
@@ -91,7 +93,11 @@
 
         const deckId = Number(button.dataset.deckId);
         if (!Number.isInteger(deckId)) return;
-        if (button.dataset.action === 'start') startDeck(deckId);
+        if (button.dataset.action === 'start') {
+            const includeLegacy = button.closest('.deck-item')
+                ?.querySelector('[data-include-legacy]')?.checked ?? false;
+            startDeck(deckId, includeLegacy);
+        }
         if (button.dataset.action === 'browse') browseDeck(deckId);
         if (button.dataset.action === 'edit') editDeck(deckId);
     });
@@ -181,6 +187,12 @@
                     <span class="deck-count">${deck.word_count} word${deck.word_count === 1 ? '' : 's'}</span>
                 </div>
                 <div class="deck-actions">
+                    ${deck.legacy_count > 0 ? `
+                        <label class="legacy-toggle">
+                            <input type="checkbox" data-include-legacy aria-label="Include LEGACY cards in study session for ${escapeHtml(deck.name)}">
+                            Include LEGACY (${deck.legacy_count})
+                        </label>
+                    ` : ''}
                     <button class="btn btn-good" type="button" data-action="start" data-deck-id="${deck.id}">Start</button>
                     <button class="btn btn-show" type="button" data-action="browse" data-deck-id="${deck.id}">Browse</button>
                     <button class="btn btn-show" type="button" data-action="edit" data-deck-id="${deck.id}">Update word list</button>
@@ -197,7 +209,7 @@
         editorTitle.textContent = deck ? 'Add words to deck' : 'Create deck';
         selectedFileLabel.textContent = deck
             ? `This deck has ${deck.words.length} words. Edit the prompt and save, or upload a text file to add words; existing words and their notes are kept.`
-            : 'One word per line. Optional notes can follow a tab or " - ".';
+            : 'One word per line. Tags use **TAG**; optional notes can follow a tab or " - ".';
         editorStatus.textContent = '';
         fileInput.value = '';
         saveDeckBtn.disabled = !deck;
@@ -267,15 +279,16 @@
         }
     }
 
-    async function startDeck(deckId) {
+    async function startDeck(deckId, includeLegacy = false) {
         menuStatus.textContent = 'Loading deck...';
         schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
-        const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
+        const query = new URLSearchParams({ include_legacy: String(includeLegacy) });
+        if (schedulingDebugEnabled) query.set('debug', '1');
         try {
-            const response = await fetch(`${studyUrl(deckId)}${debugQuery}`);
+            const response = await fetch(`${studyUrl(deckId)}?${query}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-            startSession(data);
+            startSession(data, includeLegacy);
         } catch (err) {
             menuStatus.textContent = `Could not start deck: ${err.message}`;
         }
@@ -295,12 +308,13 @@
         }
     }
 
-    function startSession(study) {
+    function startSession(study, includeLegacy) {
         isBrowseMode = false;
         browseCards = [];
         browseDeckName = '';
         activeDeckId = study.deck.id;
         activeDeckPrompt = study.deck.prompt;
+        activeIncludeLegacy = includeLegacy;
         studyCounts = study.counts;
         studiedCount = 0;
         currentCard = null;
@@ -344,11 +358,12 @@
         const card = browseCards[browseIndex];
         currentCard = {
             front: card.front,
-            customNote: card.note || null
+            customNote: card.note || null,
+            tags: card.tags || []
         };
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
-        frontText.textContent = card.front;
+        renderCardFront(currentCard);
         aiOutput.innerHTML = 'Flip card to generate explanation...';
         sourcesSection.style.display = 'none';
         sourcesList.innerHTML = '';
@@ -365,6 +380,7 @@
         browseCards = [];
         browseDeckName = '';
         activeDeckPrompt = '';
+        activeIncludeLegacy = false;
         isBrowseMode = false;
         studyCounts = null;
         renderSchedulingDebug(null);
@@ -401,13 +417,14 @@
 
         currentCard = {
             front: study.card.front,
-            customNote: study.card.note || null
+            customNote: study.card.note || null,
+            tags: study.card.tags || []
         };
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'grid';
-        frontText.textContent = currentCard.front;
+        renderCardFront(currentCard);
         aiOutput.innerHTML = 'Flip card to generate explanation...';
         sourcesSection.style.display = 'none';
         sourcesList.innerHTML = '';
@@ -416,6 +433,18 @@
         showBtn.style.display = 'block';
         ratingBtns.forEach(btn => btn.style.display = 'none');
         updateStats();
+    }
+
+    function renderCardFront(card) {
+        frontText.textContent = card.front;
+        frontTags.replaceChildren();
+        for (const tag of card.tags) {
+            const badge = document.createElement('span');
+            badge.className = 'card-tag';
+            badge.textContent = tag;
+            frontTags.append(badge);
+        }
+        frontTags.style.display = card.tags.length ? 'flex' : 'none';
     }
 
     function renderSchedulingDebug(info) {
@@ -656,8 +685,11 @@
         ratingBtns.forEach(btn => btn.disabled = true);
         studyStatus.textContent = 'Saving review...';
         try {
-            const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
-            const response = await fetch(`${studyUrl(activeDeckId)}${debugQuery}`, {
+            const query = new URLSearchParams({
+                include_legacy: String(activeIncludeLegacy)
+            });
+            if (schedulingDebugEnabled) query.set('debug', '1');
+            const response = await fetch(`${studyUrl(activeDeckId)}?${query}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ front: currentCard.front, ease })

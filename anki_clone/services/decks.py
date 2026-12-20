@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -6,10 +7,22 @@ from .. import repositories
 from ..scheduler import new_card_schedule, schedule_debug_info
 from .prompts import DEFAULT_DECK_PROMPT, effective_prompt, validate_prompt
 
+_TAG_PATTERN = re.compile(r"\*\*([^*\r\n]+)\*\*")
+
+
+def has_legacy_tag(word: dict[str, Any]) -> bool:
+    tags = word.get("tags", [])
+    if not isinstance(tags, list):
+        return False
+    return any(
+        isinstance(tag, str) and tag.casefold() == "legacy"
+        for tag in tags
+    )
+
 
 def parse_deck_payload(
     data: Any,
-) -> tuple[str, list[dict[str, str]], str | None]:
+) -> tuple[str, list[dict[str, Any]], str | None]:
     if not isinstance(data, dict):
         raise ValueError("JSON object required")
 
@@ -21,7 +34,7 @@ def parse_deck_payload(
     if not isinstance(words, list) or not words:
         raise ValueError("At least one word is required")
 
-    normalized_words = []
+    normalized_words: list[dict[str, Any]] = []
     for word in words:
         if not isinstance(word, dict):
             raise ValueError("Each word must be an object")
@@ -32,7 +45,32 @@ def parse_deck_payload(
             raise ValueError("Each word must have a front")
         if not isinstance(note, str):
             raise ValueError("Word notes must be text")
-        normalized_words.append({"front": front.strip(), "note": note.strip()})
+        submitted_tags = word.get("tags", [])
+        if not isinstance(submitted_tags, list) or any(
+            not isinstance(tag, str) for tag in submitted_tags
+        ):
+            raise ValueError("Word tags must be a list of strings")
+
+        tags = []
+        seen_tags = set()
+        for tag in [*_TAG_PATTERN.findall(front), *submitted_tags]:
+            normalized_tag = tag.strip()
+            if normalized_tag and normalized_tag.casefold() not in seen_tags:
+                tags.append(normalized_tag)
+                seen_tags.add(normalized_tag.casefold())
+
+        normalized_front = _TAG_PATTERN.sub("", front)
+        normalized_front = " ".join(normalized_front.split())
+        if not normalized_front:
+            raise ValueError("Each word must have a front after removing tags")
+
+        normalized_word: dict[str, Any] = {
+            "front": normalized_front,
+            "note": note.strip(),
+        }
+        if tags:
+            normalized_word["tags"] = tags
+        normalized_words.append(normalized_word)
 
     prompt = validate_prompt(data["prompt"]) if "prompt" in data else None
     return name.strip(), normalized_words, prompt
@@ -40,17 +78,19 @@ def parse_deck_payload(
 
 def list_decks(connection: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
     rows = repositories.list_decks(connection)
-    return {
-        "decks": [
+    deck_list = []
+    for row in rows:
+        words = json.loads(row["words"])
+        deck_list.append(
             {
                 "id": row["id"],
                 "name": row["name"],
-                "word_count": len(json.loads(row["words"])),
+                "word_count": len(words),
+                "legacy_count": sum(has_legacy_tag(word) for word in words),
                 "updated_at": row["updated_at"],
             }
-            for row in rows
-        ]
-    }
+        )
+    return {"decks": deck_list}
 
 
 def get_deck(
@@ -90,14 +130,22 @@ def update_deck(
     prompt = effective_prompt(
         submitted_prompt if submitted_prompt is not None else row["prompt"]
     )
-    seen_fronts = {word["front"].strip().casefold() for word in words}
+    words_by_front = {word["front"].casefold(): word for word in words}
     new_words = []
     for word in incoming_words:
         normalized_front = word["front"].casefold()
-        if normalized_front not in seen_fronts:
+        existing_word = words_by_front.get(normalized_front)
+        if existing_word is None:
             words.append(word)
             new_words.append(word)
-            seen_fronts.add(normalized_front)
+            words_by_front[normalized_front] = word
+        elif word.get("tags"):
+            existing_tags = existing_word.setdefault("tags", [])
+            seen_tags = {tag.casefold() for tag in existing_tags}
+            for tag in word["tags"]:
+                if tag.casefold() not in seen_tags:
+                    existing_tags.append(tag)
+                    seen_tags.add(tag.casefold())
 
     repositories.update_deck(
         connection, deck_id, name, json.dumps(words), prompt
@@ -132,6 +180,8 @@ def browse_deck(
     cards = []
     for word in words:
         card = {"front": word["front"], "note": word.get("note", "")}
+        if "tags" in word:
+            card["tags"] = word["tags"]
         if now is not None:
             schedule = schedules.get(word["front"])
             if schedule is None:

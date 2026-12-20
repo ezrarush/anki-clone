@@ -10,6 +10,15 @@ from ..services import decks, study
 decks_bp = Blueprint("decks", __name__)
 
 
+def _include_legacy_parameter() -> bool:
+    value = request.args.get("include_legacy", "false").casefold()
+    if value in {"1", "true"}:
+        return True
+    if value in {"0", "false"}:
+        return False
+    raise ValueError("include_legacy must be true or false")
+
+
 @decks_bp.get("/api/decks")
 def list_decks():
     return jsonify(decks.list_decks(get_db()))
@@ -65,6 +74,11 @@ def browse_deck(deck_id: int):
 
 @decks_bp.get("/api/decks/<int:deck_id>/study")
 def get_study_card(deck_id: int):
+    try:
+        include_legacy = _include_legacy_parameter()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
     now = int(datetime.now(timezone.utc).timestamp())
     with transaction() as connection:
         payload = study.study_payload(
@@ -72,6 +86,7 @@ def get_study_card(deck_id: int):
             deck_id,
             now,
             debug=request.args.get("debug") == "1",
+            include_legacy=include_legacy,
         )
     if payload is None:
         return jsonify({"error": "Deck not found"}), 404
@@ -89,6 +104,10 @@ def answer_study_card(deck_id: int):
         return jsonify({"error": "Card front is required"}), 400
     if type(ease) is not int or ease not in range(1, 5):
         return jsonify({"error": "Ease must be an integer from 1 to 4"}), 400
+    try:
+        include_legacy = _include_legacy_parameter()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
     now = int(datetime.now(timezone.utc).timestamp())
     try:
@@ -100,6 +119,7 @@ def answer_study_card(deck_id: int):
                 ease,
                 now,
                 debug=request.args.get("debug") == "1",
+                include_legacy=include_legacy,
             )
     except study.DeckNotFoundError:
         return jsonify({"error": "Deck not found"}), 404

@@ -177,6 +177,66 @@ class FlaskApplicationTests(unittest.TestCase):
             "Not initialized",
         )
 
+    def test_asterisk_tags_display_and_legacy_study_filter(self):
+        deck = self.create_deck(
+            name="Directory terms",
+            words=[
+                {"front": "Active Directory"},
+                {"front": "Azure Active Directory (Azure AD) **LEGACY**"},
+                {"front": "Cortana **LEGACY** **REPLACED:Copilot**"},
+            ],
+        )
+        deck_id = deck["id"]
+        legacy_word = deck["words"][1]
+        self.assertEqual(
+            legacy_word,
+            {
+                "front": "Azure Active Directory (Azure AD)",
+                "note": "",
+                "tags": ["LEGACY"],
+            },
+        )
+
+        deck_list = self.client.get("/api/decks").get_json()["decks"]
+        self.assertEqual(deck_list[0]["legacy_count"], 2)
+
+        browsed = self.client.get(f"/api/decks/{deck_id}/browse").get_json()
+        self.assertEqual(
+            browsed["cards"][1],
+            {
+                "front": "Azure Active Directory (Azure AD)",
+                "note": "",
+                "tags": ["LEGACY"],
+            },
+        )
+
+        default_study = self.client.get(f"/api/decks/{deck_id}/study").get_json()
+        self.assertEqual(default_study["counts"]["remaining"], 1)
+        self.assertEqual(default_study["card"]["front"], "Active Directory")
+
+        included_study = self.client.get(
+            f"/api/decks/{deck_id}/study?include_legacy=true"
+        ).get_json()
+        self.assertEqual(included_study["counts"]["remaining"], 3)
+        self.assertEqual(
+            included_study["card"]["tags"],
+            ["LEGACY", "REPLACED:Copilot"],
+        )
+
+        next_card = self.client.post(
+            f"/api/decks/{deck_id}/study?include_legacy=true",
+            json={"front": included_study["card"]["front"], "ease": 3},
+        ).get_json()
+        self.assertEqual(
+            next_card["card"]["front"],
+            "Azure Active Directory (Azure AD)",
+        )
+
+        invalid_option = self.client.get(
+            f"/api/decks/{deck_id}/study?include_legacy=sometimes"
+        )
+        self.assertEqual(invalid_option.status_code, 400)
+
     def test_study_round_trip_and_scheduling_validation(self):
         deck = self.create_deck()
         deck_id = deck["id"]

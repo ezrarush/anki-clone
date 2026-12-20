@@ -35,7 +35,7 @@
         </div>
         <div id="uploadDropZone" class="upload-box">
             <p class="upload-instructions">Click or drag a text file to add words to this deck</p>
-            <p id="selectedFileLabel" class="selected-file-label">One word per line. Optional notes can follow a tab or " - ".</p>
+            <p id="selectedFileLabel" class="selected-file-label">One word per line. Add tags like **LEGACY**; optional notes can follow a tab or " - ".</p>
             <input type="file" id="fileInput" accept=".txt,text/plain">
         </div>
         <p id="editorStatus" class="editor-status" role="status" aria-live="polite"></p>
@@ -56,6 +56,7 @@
         <div id="flashcard" class="flashcard">
             <div class="card-face card-front">
                 <div id="frontText">Front Text</div>
+                <div id="frontTags" class="card-tags" aria-label="Card tags"></div>
                 <div class="hint">Click card or press Space to explain &amp; flip</div>
             </div>
             <div class="card-face card-back">
