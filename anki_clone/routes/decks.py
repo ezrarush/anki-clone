@@ -19,6 +19,15 @@ def _include_legacy_parameter() -> bool:
     raise ValueError("include_legacy must be true or false")
 
 
+def _acronym_only_parameter() -> bool:
+    value = request.args.get("acronym_only", "false").casefold()
+    if value in {"1", "true"}:
+        return True
+    if value in {"0", "false"}:
+        return False
+    raise ValueError("acronym_only must be true or false")
+
+
 @decks_bp.get("/api/decks")
 def list_decks():
     return jsonify(decks.list_decks(get_db()))
@@ -76,6 +85,7 @@ def browse_deck(deck_id: int):
 def get_study_card(deck_id: int):
     try:
         include_legacy = _include_legacy_parameter()
+        acronym_only = _acronym_only_parameter()
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
@@ -87,6 +97,7 @@ def get_study_card(deck_id: int):
             now,
             debug=request.args.get("debug") == "1",
             include_legacy=include_legacy,
+            acronym_only=acronym_only,
         )
     if payload is None:
         return jsonify({"error": "Deck not found"}), 404
@@ -106,6 +117,7 @@ def answer_study_card(deck_id: int):
         return jsonify({"error": "Ease must be an integer from 1 to 4"}), 400
     try:
         include_legacy = _include_legacy_parameter()
+        acronym_only = _acronym_only_parameter()
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
@@ -120,6 +132,7 @@ def answer_study_card(deck_id: int):
                 now,
                 debug=request.args.get("debug") == "1",
                 include_legacy=include_legacy,
+                acronym_only=acronym_only,
             )
     except study.DeckNotFoundError:
         return jsonify({"error": "Deck not found"}), 404

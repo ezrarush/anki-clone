@@ -7,6 +7,7 @@
     let isBrowseMode = false;
     let activeDeckPrompt = '';
     let activeIncludeLegacy = false;
+    let activeAcronymOnly = false;
     let studiedCount = 0;
     let studyCounts = null;
     let isSubmittingRating = false;
@@ -94,9 +95,12 @@
         const deckId = Number(button.dataset.deckId);
         if (!Number.isInteger(deckId)) return;
         if (button.dataset.action === 'start') {
-            const includeLegacy = button.closest('.deck-item')
+            const deckItem = button.closest('.deck-item');
+            const includeLegacy = deckItem
                 ?.querySelector('[data-include-legacy]')?.checked ?? false;
-            startDeck(deckId, includeLegacy);
+            const acronymOnly = deckItem
+                ?.querySelector('[data-acronym-only]')?.checked ?? false;
+            startDeck(deckId, includeLegacy, acronymOnly);
         }
         if (button.dataset.action === 'browse') browseDeck(deckId);
         if (button.dataset.action === 'edit') editDeck(deckId);
@@ -188,11 +192,15 @@
                 </div>
                 <div class="deck-actions">
                     ${deck.legacy_count > 0 ? `
-                        <label class="legacy-toggle">
+                        <label class="deck-option-toggle legacy-toggle">
                             <input type="checkbox" data-include-legacy aria-label="Include LEGACY cards in study session for ${escapeHtml(deck.name)}">
                             Include LEGACY (${deck.legacy_count})
                         </label>
                     ` : ''}
+                    <label class="deck-option-toggle acronym-toggle">
+                        <input type="checkbox" data-acronym-only aria-label="Use acronyms as card fronts in study session for ${escapeHtml(deck.name)}">
+                        Acronym only
+                    </label>
                     <button class="btn btn-good" type="button" data-action="start" data-deck-id="${deck.id}">Start</button>
                     <button class="btn btn-show" type="button" data-action="browse" data-deck-id="${deck.id}">Browse</button>
                     <button class="btn btn-show" type="button" data-action="edit" data-deck-id="${deck.id}">Update word list</button>
@@ -279,16 +287,19 @@
         }
     }
 
-    async function startDeck(deckId, includeLegacy = false) {
+    async function startDeck(deckId, includeLegacy = false, acronymOnly = false) {
         menuStatus.textContent = 'Loading deck...';
         schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
-        const query = new URLSearchParams({ include_legacy: String(includeLegacy) });
+        const query = new URLSearchParams({
+            include_legacy: String(includeLegacy),
+            acronym_only: String(acronymOnly)
+        });
         if (schedulingDebugEnabled) query.set('debug', '1');
         try {
             const response = await fetch(`${studyUrl(deckId)}?${query}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-            startSession(data, includeLegacy);
+            startSession(data, includeLegacy, acronymOnly);
         } catch (err) {
             menuStatus.textContent = `Could not start deck: ${err.message}`;
         }
@@ -308,13 +319,14 @@
         }
     }
 
-    function startSession(study, includeLegacy) {
+    function startSession(study, includeLegacy, acronymOnly) {
         isBrowseMode = false;
         browseCards = [];
         browseDeckName = '';
         activeDeckId = study.deck.id;
         activeDeckPrompt = study.deck.prompt;
         activeIncludeLegacy = includeLegacy;
+        activeAcronymOnly = acronymOnly;
         studyCounts = study.counts;
         studiedCount = 0;
         currentCard = null;
@@ -381,6 +393,7 @@
         browseDeckName = '';
         activeDeckPrompt = '';
         activeIncludeLegacy = false;
+        activeAcronymOnly = false;
         isBrowseMode = false;
         studyCounts = null;
         renderSchedulingDebug(null);
@@ -417,6 +430,7 @@
 
         currentCard = {
             front: study.card.front,
+            scheduleFront: study.card.schedule_front || study.card.front,
             customNote: study.card.note || null,
             tags: study.card.tags || []
         };
@@ -686,13 +700,17 @@
         studyStatus.textContent = 'Saving review...';
         try {
             const query = new URLSearchParams({
-                include_legacy: String(activeIncludeLegacy)
+                include_legacy: String(activeIncludeLegacy),
+                acronym_only: String(activeAcronymOnly)
             });
             if (schedulingDebugEnabled) query.set('debug', '1');
             const response = await fetch(`${studyUrl(activeDeckId)}?${query}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ front: currentCard.front, ease })
+                body: JSON.stringify({
+                    front: currentCard.scheduleFront || currentCard.front,
+                    ease
+                })
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);

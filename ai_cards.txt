@@ -1,0 +1,106 @@
+machine learning
+linear regression
+deep learning
+neurtal network
+multilayer perceptron (MLP)
+self-attention
+autoregressive decoders
+attention
+KV cache
+neuron
+tensor
+activations
+gradients
+automatic differentiation (autodiff)
+PyTorch
+TensorFlow
+training
+parameters
+weights
+biases
+overfitting
+open weights
+feature detector **AKA:kernel** **AKA:filter**
+filters vs small learnable filters vs kernels
+token
+embedding
+logits
+Contextualization
+cosine similarity
+dense vector
+nonlinear activation function
+tanh
+sigmoid
+ReLU
+Retrieval-Augmented Generation (RAG)
+vector database
+search structures
+compression techniques
+quantization
+pruning
+knowledge Distillation
+low-rank factorization
+Floating-Point Operation (FLOP)
+FLOPs vs FLOPS
+Multiply-Accumulate (MAC)
+Approximate Nearest Neighbor (ANN)
+Product Quantization (PQ)
+Hierarchical Navigable Small World (HNSW)
+Locality-Sensitive Hashing (LSH)
+forward index
+Inverted File Index (IVF)
+index training
+feed-forward network (FFN)  **AKA:Multi-Layer Perceptron (MLP)**
+Recurrent Neural Networks (RNNs). **LEGACY**
+Long Short-Term Memory (LSTMs) **LEGACY**
+Gated Recurrent Units (GRUs) **LEGACY**
+Convolutional Neural Networks (CNNs)
+Activation functions
+Pooling layers **AKA:downsampling**
+Flatten layers
+fully connected layers
+Q/K/V/output projections
+hidden dimension
+hidden layer
+keyword detection
+feature maps
+vanishing gradient problem
+backpropagation
+calculus chain rule
+derivatives
+loss
+loss function
+Transformer
+sequence model
+gradient descent
+bias-variance tradeoff
+encoder-decoder model
+residual connection
+positional encoding
+diffusion model
+autoencoder
+Variational autoencoder (VAE)
+latent variable
+generative adversarial network (GAN)
+inference cost
+State Space Model (SSM)
+Linear RNN
+Linear Recurrence
+quadratic bottleneck
+recurrent step
+self-supervised learning
+vision transformers (ViTs)
+data dependencies
+recurrent loop
+hidden State
+long short term memory networks (LSTMs)
+gating mechanisms
+Seq2Seq
+context vector
+alignment scores
+softmax
+instruction tuning
+rotary positional encoding (RoPE)
+context window
+multihead attention
+hyperparameter

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -23,12 +24,23 @@ class CardNotScheduledError(Exception):
     pass
 
 
+_PARENTHETICAL_SUFFIX = re.compile(r"\(([^()]*)\)\s*$")
+
+
+def _acronym_front(front: str) -> str | None:
+    match = _PARENTHETICAL_SUFFIX.search(front)
+    if match is None or not match.group(1).strip():
+        return None
+    return match.group(1).strip()
+
+
 def study_payload(
     connection: sqlite3.Connection,
     deck_id: int,
     now: int,
     debug: bool = False,
     include_legacy: bool = False,
+    acronym_only: bool = False,
 ) -> dict[str, Any] | None:
     deck = repositories.get_deck(connection, deck_id)
     if deck is None:
@@ -36,7 +48,8 @@ def study_payload(
 
     words = [
         word for word in json.loads(deck["words"])
-        if include_legacy or not has_legacy_tag(word)
+        if (include_legacy or not has_legacy_tag(word))
+        and (not acronym_only or _acronym_front(word["front"]) is not None)
     ]
     for word in words:
         repositories.insert_card_schedule(
@@ -69,6 +82,12 @@ def study_payload(
     card = None
     if selected is not None:
         card = {"front": selected["front"], "note": selected["note"]}
+        if acronym_only:
+            card["schedule_front"] = selected["front"]
+            acronym = _acronym_front(selected["front"])
+            if acronym is None:
+                raise RuntimeError("Acronym-only study selected a card without an acronym")
+            card["front"] = acronym
         if "tags" in selected:
             card["tags"] = selected["tags"]
         if debug:
@@ -94,13 +113,21 @@ def answer_scheduled_card(
     now: int,
     debug: bool = False,
     include_legacy: bool = False,
+    acronym_only: bool = False,
 ) -> dict[str, Any]:
     payload = study_payload(
-        connection, deck_id, now, include_legacy=include_legacy
+        connection,
+        deck_id,
+        now,
+        include_legacy=include_legacy,
+        acronym_only=acronym_only,
     )
     if payload is None:
         raise DeckNotFoundError
-    if payload["card"] is None or payload["card"]["front"] != front:
+    if (
+        payload["card"] is None
+        or payload["card"].get("schedule_front", payload["card"]["front"]) != front
+    ):
         raise CardNotScheduledError
 
     row = repositories.get_card_schedule(connection, deck_id, front)
@@ -116,6 +143,7 @@ def answer_scheduled_card(
         now,
         debug=debug,
         include_legacy=include_legacy,
+        acronym_only=acronym_only,
     )
     if next_payload is None:
         raise DeckNotFoundError

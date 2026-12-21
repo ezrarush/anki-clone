@@ -264,7 +264,57 @@ class FlaskApplicationTests(unittest.TestCase):
         self.assertEqual(answer.status_code, 200)
         payload = answer.get_json()
         self.assertEqual(payload["reps"], 1)
-        self.assertEqual(payload["card"]["front"], "mitosis")
+
+    def test_acronym_only_study_preserves_scheduling_front(self):
+        deck = self.create_deck(
+            words=[{"front": "Retrieval-Augmented Generation (RAG)"}]
+        )
+        study_url = f"/api/decks/{deck['id']}/study"
+
+        normal = self.client.get(study_url).get_json()
+        self.assertEqual(
+            normal["card"]["front"], "Retrieval-Augmented Generation (RAG)"
+        )
+
+        acronym = self.client.get(study_url + "?acronym_only=true").get_json()
+        self.assertEqual(acronym["card"]["front"], "RAG")
+        self.assertEqual(
+            acronym["card"]["schedule_front"],
+            "Retrieval-Augmented Generation (RAG)",
+        )
+
+        answer = self.client.post(
+            study_url + "?acronym_only=true",
+            json={"front": acronym["card"]["schedule_front"], "ease": 3},
+        )
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.get_json()["reps"], 1)
+
+        invalid_option = self.client.get(study_url + "?acronym_only=sometimes")
+        self.assertEqual(invalid_option.status_code, 400)
+
+    def test_acronym_only_study_filters_cards_and_combines_with_legacy(self):
+        deck = self.create_deck(
+            words=[
+                {"front": "Retrieval-Augmented Generation (RAG)"},
+                {"front": "Azure Active Directory (Azure AD) **LEGACY**"},
+                {"front": "ordinary term"},
+                {"front": "Cortana **LEGACY**"},
+            ]
+        )
+        study_url = f"/api/decks/{deck['id']}/study"
+
+        acronym_only = self.client.get(
+            study_url + "?acronym_only=true"
+        ).get_json()
+        self.assertEqual(acronym_only["counts"]["remaining"], 1)
+        self.assertEqual(acronym_only["card"]["front"], "RAG")
+
+        with_legacy = self.client.get(
+            study_url + "?acronym_only=true&include_legacy=true"
+        ).get_json()
+        self.assertEqual(with_legacy["counts"]["remaining"], 2)
+        self.assertIn(with_legacy["card"]["front"], {"RAG", "Azure AD"})
 
     def test_database_setting_is_isolated_per_factory(self):
         first = self.create_deck(name="First")

@@ -120,13 +120,20 @@
             padding: 8px 10px;
         }
 
-        .legacy-toggle {
+        .deck-option-toggle {
             display: flex;
             align-items: center;
             gap: 5px;
-            color: var(--warning-color);
             font-size: 12px;
             white-space: nowrap;
+        }
+
+        .legacy-toggle {
+            color: var(--warning-color);
+        }
+
+        .acronym-toggle {
+            color: var(--text-muted);
         }
 
         .menu-status:empty,
