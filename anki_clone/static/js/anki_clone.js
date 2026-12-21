@@ -516,10 +516,8 @@
         const apiKey = localStorage.getItem('gemini_api_key')?.trim();
         const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
         const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
-        const prompt = activeDeckPrompt.replaceAll(promptToken, card.front)
-            + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
         const cacheFront = card.scheduleFront || card.front;
-        const cachePrompt = activeDeckPrompt.replaceAll(promptToken, cacheFront)
+        const prompt = activeDeckPrompt.replaceAll(promptToken, cacheFront)
             + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
         const cacheKey = `${model}|${useGrounding}|${prompt}`;
 
@@ -537,7 +535,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         front: cacheFront,
-                        prompt: cachePrompt,
+                        prompt,
                         model,
                         grounding: useGrounding
                     })
@@ -563,7 +561,7 @@
             return;
         }
 
-        aiOutput.innerHTML = `<span class="spinner"></span> Querying <strong>${model}</strong> for "${escapeHtml(card.front)}"...`;
+        aiOutput.innerHTML = `<span class="spinner"></span> Querying <strong>${model}</strong> for "${escapeHtml(cacheFront)}"...`;
         sourcesSection.style.display = 'none';
         sourcesList.innerHTML = '';
 
@@ -625,7 +623,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         front: cacheFront,
-                        prompt: cachePrompt,
+                        prompt,
                         model,
                         grounding: useGrounding,
                         back: text,

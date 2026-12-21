@@ -7,3 +7,4 @@ Azure Active Directory (Azure AD) **LEGACY**
 System Center Configuration Manager (SCCM) **LEGACY**
 Microsoft Entra ID
 Microsoft Intune
+USB4-Based Local AI Clustering
