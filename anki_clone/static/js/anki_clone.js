@@ -518,6 +518,9 @@
         const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
         const prompt = activeDeckPrompt.replaceAll(promptToken, card.front)
             + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
+        const cacheFront = card.scheduleFront || card.front;
+        const cachePrompt = activeDeckPrompt.replaceAll(promptToken, cacheFront)
+            + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
         const cacheKey = `${model}|${useGrounding}|${prompt}`;
 
         modelBadge.textContent = `${model}${useGrounding ? ' + Google Search' : ''}`;
@@ -533,8 +536,8 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        front: card.front,
-                        prompt,
+                        front: cacheFront,
+                        prompt: cachePrompt,
                         model,
                         grounding: useGrounding
                     })
@@ -621,8 +624,8 @@
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        front: card.front,
-                        prompt,
+                        front: cacheFront,
+                        prompt: cachePrompt,
                         model,
                         grounding: useGrounding,
                         back: text,
