@@ -56,6 +56,7 @@
 
     const frontText = document.getElementById('frontText');
     const frontTags = document.getElementById('frontTags');
+    const backTerm = document.getElementById('backTerm');
     const aiOutput = document.getElementById('aiOutput');
     const modelBadge = document.getElementById('modelBadge');
     const sourcesSection = document.getElementById('sourcesSection');
@@ -451,6 +452,7 @@
 
     function renderCardFront(card) {
         frontText.textContent = card.front;
+        backTerm.textContent = card.scheduleFront || card.front;
         frontTags.replaceChildren();
         for (const tag of card.tags) {
             const badge = document.createElement('span');

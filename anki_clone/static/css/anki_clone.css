@@ -316,6 +316,15 @@
             max-height: 460px;
         }
 
+        .back-term {
+            width: 100%;
+            margin-bottom: 12px;
+            color: var(--text-main);
+            font-size: 18px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
         .back-header {
             width: 100%;
             display: flex;
