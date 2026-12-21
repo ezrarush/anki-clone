@@ -54,6 +54,7 @@ class FlaskApplicationTests(unittest.TestCase):
                     self.assertIn('data-settings-url="/settings"', html)
                     self.assertIn('data-card-cache-url="/api/card-cache"', html)
                     self.assertIn('id="backTerm"', html)
+                    self.assertIn('id="browseFillMissingBtn"', html)
                     self.assertIn("[INSERT TERM HERE]", html)
                 self.assert_asset_is_served(stylesheet)
                 self.assert_asset_is_served(script)

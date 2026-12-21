@@ -465,6 +465,17 @@
             grid-column: span 4;
         }
 
+        .browse-fill-missing,
+        .browse-bulk-status {
+            grid-column: span 4;
+        }
+
+        .browse-bulk-status {
+            color: var(--text-muted);
+            font-size: 12px;
+            text-align: center;
+        }
+
         .btn {
             padding: 12px;
             border: none;

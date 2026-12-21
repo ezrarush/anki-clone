@@ -8,3 +8,8 @@ System Center Configuration Manager (SCCM) **LEGACY**
 Microsoft Entra ID
 Microsoft Intune
 USB4-Based Local AI Clustering
+Privileged Identity Management (PIM)
+Restricted Management Administrative Units
+Windows Hotpatch
+Intune Endpoint Privilege Management (EPM)
+

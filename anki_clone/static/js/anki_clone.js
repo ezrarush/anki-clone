@@ -45,6 +45,8 @@
     const browseControls = document.getElementById('browseControls');
     const browsePrevBtn = document.getElementById('browsePrevBtn');
     const browseNextBtn = document.getElementById('browseNextBtn');
+    const browseFillMissingBtn = document.getElementById('browseFillMissingBtn');
+    const browseBulkStatus = document.getElementById('browseBulkStatus');
     const browseBackBtn = document.getElementById('browseBackBtn');
     const browsePosition = document.getElementById('browsePosition');
     const completionSection = document.getElementById('completionSection');
@@ -83,6 +85,7 @@
     flashcard.addEventListener('click', flipCard);
     browsePrevBtn.addEventListener('click', () => showBrowseCard(browseIndex - 1));
     browseNextBtn.addEventListener('click', () => showBrowseCard(browseIndex + 1));
+    browseFillMissingBtn.addEventListener('click', retrieveMissingBrowseBacks);
     browseBackBtn.addEventListener('click', returnToDeckMenu);
     saveDeckBtn.addEventListener('click', saveDeck);
     ratingBtns.forEach((button, index) => {
@@ -362,6 +365,7 @@
         controlsSection.style.display = 'none';
         browseControls.style.display = 'grid';
         studyStatus.textContent = '';
+        browseBulkStatus.textContent = '';
         showBrowseCard(0);
     }
 
@@ -396,6 +400,7 @@
         activeIncludeLegacy = false;
         activeAcronymOnly = false;
         isBrowseMode = false;
+        browseBulkStatus.textContent = '';
         studyCounts = null;
         renderSchedulingDebug(null);
         flashcard.classList.remove('flipped');
@@ -514,7 +519,44 @@
         }
     }
 
-    async function fetchExplanation(card, forceRefresh = false) {
+    async function retrieveMissingBrowseBacks() {
+        if (!isBrowseMode || browseFillMissingBtn.disabled) return;
+
+        const cards = [...browseCards];
+        let cachedCount = 0;
+        let retrievedCount = 0;
+        let failedCount = 0;
+        let missingApiKey = false;
+        browseFillMissingBtn.disabled = true;
+        browsePrevBtn.disabled = true;
+        browseNextBtn.disabled = true;
+        browseBackBtn.disabled = true;
+
+        try {
+            for (let index = 0; index < cards.length; index++) {
+                browseBulkStatus.textContent = `Checking card ${index + 1} of ${cards.length}...`;
+                const result = await fetchExplanation(cards[index], false, false);
+                if (result === 'cached') {
+                    cachedCount++;
+                } else if (result === 'generated') {
+                    retrievedCount++;
+                } else {
+                    failedCount++;
+                    if (result === 'missing-api-key') missingApiKey = true;
+                }
+            }
+            browseBulkStatus.textContent = `Finished: ${retrievedCount} back${retrievedCount === 1 ? '' : 's'} retrieved, ${cachedCount} already cached, ${failedCount} failed.${missingApiKey ? ' Add your API key in Settings to retrieve uncached backs.' : ''}`;
+        } catch (err) {
+            browseBulkStatus.textContent = `Could not retrieve missing backs: ${err.message}`;
+        } finally {
+            browseFillMissingBtn.disabled = false;
+            browsePrevBtn.disabled = browseIndex === 0;
+            browseNextBtn.disabled = browseIndex === browseCards.length - 1;
+            browseBackBtn.disabled = false;
+        }
+    }
+
+    async function fetchExplanation(card, forceRefresh = false, renderOutput = true) {
         const apiKey = localStorage.getItem('gemini_api_key')?.trim();
         const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
         const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
@@ -526,8 +568,8 @@
         modelBadge.textContent = `${model}${useGrounding ? ' + Google Search' : ''}`;
 
         if (!forceRefresh && responseCache[cacheKey]) {
-            renderResult(responseCache[cacheKey]);
-            return;
+            if (renderOutput) renderResult(responseCache[cacheKey]);
+            return 'cached';
         }
 
         if (!forceRefresh) {
@@ -550,22 +592,28 @@
                 if (cachedData.found) {
                     const resultObj = { text: cachedData.back, sources: cachedData.sources || [] };
                     responseCache[cacheKey] = resultObj;
-                    renderResult(resultObj);
-                    return;
+                    if (renderOutput) renderResult(resultObj);
+                    return 'cached';
                 }
             } catch (err) {
-                aiOutput.innerHTML = `<span class="error-message"><strong>Database Cache Error:</strong> ${escapeHtml(err.message)}</span>`;
+                if (renderOutput) {
+                    aiOutput.innerHTML = `<span class="error-message"><strong>Database Cache Error:</strong> ${escapeHtml(err.message)}</span>`;
+                }
             }
         }
 
         if (!apiKey) {
-            aiOutput.innerHTML = `<span class="warning-message">Add your API key on the <a class="settings-inline-link" href="${apiUrls.settings}">Settings page</a> first.</span>`;
-            return;
+            if (renderOutput) {
+                aiOutput.innerHTML = `<span class="warning-message">Add your API key on the <a class="settings-inline-link" href="${apiUrls.settings}">Settings page</a> first.</span>`;
+            }
+            return 'missing-api-key';
         }
 
-        aiOutput.innerHTML = `<span class="spinner"></span> Querying <strong>${model}</strong> for "${escapeHtml(cacheFront)}"...`;
-        sourcesSection.style.display = 'none';
-        sourcesList.innerHTML = '';
+        if (renderOutput) {
+            aiOutput.innerHTML = `<span class="spinner"></span> Querying <strong>${model}</strong> for "${escapeHtml(cacheFront)}"...`;
+            sourcesSection.style.display = 'none';
+            sourcesList.innerHTML = '';
+        }
 
         const payload = {
             contents: [{
@@ -641,16 +689,20 @@
             }
 
             responseCache[cacheKey] = resultObj;
-            renderResult(resultObj);
-            if (saveError) {
+            if (renderOutput) renderResult(resultObj);
+            if (saveError && renderOutput) {
                 aiOutput.insertAdjacentHTML(
                     'beforeend',
                     `<p class="error-message"><strong>Database Save Error:</strong> ${escapeHtml(saveError)}</p>`
                 );
             }
+            return saveError ? 'save-failed' : 'generated';
 
         } catch (err) {
-            aiOutput.innerHTML = `<span class="error-message"><strong>AI Request Error:</strong> ${escapeHtml(err.message)}</span>`;
+            if (renderOutput) {
+                aiOutput.innerHTML = `<span class="error-message"><strong>AI Request Error:</strong> ${escapeHtml(err.message)}</span>`;
+            }
+            return 'failed';
         }
     }
 
