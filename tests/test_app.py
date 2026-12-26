@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from anki_clone import create_app
+from anki_clone.database import get_db
 from anki_clone.services.prompts import DEFAULT_DECK_PROMPT
 
 
@@ -333,7 +334,55 @@ class FlaskApplicationTests(unittest.TestCase):
         self.assertEqual(decks, [])
         self.assertEqual(first["name"], "First")
 
-    def test_legacy_database_migrates_without_losing_decks(self):
+    def test_database_normalizes_cards_and_cascades_deletion(self):
+        deck = self.create_deck(
+            words=[
+                {"front": "RAG **LEGACY**", "note": "AI term"},
+                {"front": "rag **ACTIVE**"},
+            ]
+        )
+        deck_id = deck["id"]
+        self.assertEqual(
+            deck["words"],
+            [{"front": "RAG", "note": "AI term", "tags": ["LEGACY", "ACTIVE"]}],
+        )
+        self.client.get(f"/api/decks/{deck_id}/study?include_legacy=true")
+
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(
+                connection.execute("PRAGMA user_version").fetchone()[0], 1
+            )
+            deck_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(decks)")
+            }
+            self.assertNotIn("words", deck_columns)
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM deck_cards").fetchone()[0],
+                1,
+            )
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM card_tags").fetchone()[0],
+                2,
+            )
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM card_schedule").fetchone()[0],
+                1,
+            )
+
+            connection.execute("DELETE FROM decks WHERE id = ?", (deck_id,))
+            connection.commit()
+
+            for table in ("deck_cards", "card_tags", "card_schedule", "deck_scheduler_state"):
+                with self.subTest(table=table):
+                    self.assertEqual(
+                        connection.execute(
+                            f"SELECT COUNT(*) FROM {table}"
+                        ).fetchone()[0],
+                        0,
+                    )
+
+    def test_legacy_database_requires_explicit_reset(self):
         database = Path(self.temp_dir.name) / "legacy.sqlite"
         connection = sqlite3.connect(database)
         try:
@@ -356,15 +405,8 @@ class FlaskApplicationTests(unittest.TestCase):
         finally:
             connection.close()
 
-        legacy_app = create_app(
-            {"TESTING": True, "DATABASE": str(database)}
-        )
-        with legacy_app.test_client() as client:
-            deck = client.get("/api/decks/1").get_json()
-
-        self.assertEqual(deck["name"], "Legacy deck")
-        self.assertEqual(deck["words"][0]["front"], "RAG")
-        self.assertEqual(deck["prompt"], DEFAULT_DECK_PROMPT)
+        with self.assertRaisesRegex(RuntimeError, "migrations are not supported"):
+            create_app({"TESTING": True, "DATABASE": str(database)})
 
 
 if __name__ == "__main__":

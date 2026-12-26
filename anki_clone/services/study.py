@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-import json
 import re
 import sqlite3
 from typing import Any
@@ -47,7 +46,8 @@ def study_payload(
         return None
 
     words = [
-        word for word in json.loads(deck["words"])
+        word
+        for word in repositories.list_deck_cards(connection, deck_id)
         if (include_legacy or not has_legacy_tag(word))
         and (not acronym_only or _acronym_front(word["front"]) is not None)
     ]

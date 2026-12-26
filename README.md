@@ -1,9 +1,9 @@
 # Anki Clone
 
-This Flask app stores decks and per-card spaced-repetition state in SQLite. Open
-the app, start a deck, reveal a card, then choose Again, Hard, Good, or Easy.
-Ratings are saved immediately, so due dates and learning progress survive
-restarts.
+This Flask app stores decks, cards, tags, and per-card spaced-repetition state
+in SQLite. Open the app, start a deck, reveal a card, then choose Again, Hard,
+Good, or Easy. Ratings are saved immediately, so due dates and learning
+progress survive restarts.
 
 The Flask package separates HTTP routes, application services, SQLite
 repositories, and the scheduler. Jinja templates and browser assets live inside
@@ -43,7 +43,9 @@ learning-ahead window. Card schedules are stored per deck, so identical fronts
 in different decks can be studied independently.
 
 Run the app with Flask's CLI using
-`uv run flask --app anki_clone:create_app run --debug`. The existing
-`flashcards.db` is reused by default; set `ANKI_CLONE_DATABASE` to select another
-database file. Flask's development server is for local development only. Run
-tests with `uv run python -m unittest discover -s tests`.
+`uv run flask --app anki_clone:create_app run --debug`. The app creates a fresh,
+versioned schema in `flashcards.db` by default; set `ANKI_CLONE_DATABASE` to
+select another database file. Schema migrations are intentionally unsupported:
+remove an existing database file to start fresh after a schema change. Flask's
+development server is for local development only. Run tests with
+`uv run python -m unittest discover -s tests`.

@@ -1,4 +1,3 @@
-import json
 import re
 import sqlite3
 from typing import Any
@@ -35,6 +34,7 @@ def parse_deck_payload(
         raise ValueError("At least one word is required")
 
     normalized_words: list[dict[str, Any]] = []
+    words_by_front: dict[str, dict[str, Any]] = {}
     for word in words:
         if not isinstance(word, dict):
             raise ValueError("Each word must be an object")
@@ -70,7 +70,17 @@ def parse_deck_payload(
         }
         if tags:
             normalized_word["tags"] = tags
-        normalized_words.append(normalized_word)
+        existing_word = words_by_front.get(normalized_front.casefold())
+        if existing_word is None:
+            normalized_words.append(normalized_word)
+            words_by_front[normalized_front.casefold()] = normalized_word
+        elif normalized_word.get("tags"):
+            existing_tags = existing_word.setdefault("tags", [])
+            seen_tags = {tag.casefold() for tag in existing_tags}
+            for tag in normalized_word.get("tags", []):
+                if tag.casefold() not in seen_tags:
+                    existing_tags.append(tag)
+                    seen_tags.add(tag.casefold())
 
     prompt = validate_prompt(data["prompt"]) if "prompt" in data else None
     return name.strip(), normalized_words, prompt
@@ -78,19 +88,18 @@ def parse_deck_payload(
 
 def list_decks(connection: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
     rows = repositories.list_decks(connection)
-    deck_list = []
-    for row in rows:
-        words = json.loads(row["words"])
-        deck_list.append(
+    return {
+        "decks": [
             {
                 "id": row["id"],
                 "name": row["name"],
-                "word_count": len(words),
-                "legacy_count": sum(has_legacy_tag(word) for word in words),
+                "word_count": row["word_count"],
+                "legacy_count": row["legacy_count"],
                 "updated_at": row["updated_at"],
             }
-        )
-    return {"decks": deck_list}
+            for row in rows
+        ]
+    }
 
 
 def get_deck(
@@ -102,7 +111,7 @@ def get_deck(
     return {
         "id": row["id"],
         "name": row["name"],
-        "words": json.loads(row["words"]),
+        "words": repositories.list_deck_cards(connection, deck_id),
         "prompt": effective_prompt(row["prompt"]),
     }
 
@@ -112,9 +121,8 @@ def create_deck(
 ) -> dict[str, Any]:
     name, words, prompt = parse_deck_payload(data)
     prompt = prompt or DEFAULT_DECK_PROMPT
-    deck_id = repositories.insert_deck(
-        connection, name, json.dumps(words), prompt
-    )
+    deck_id = repositories.insert_deck(connection, name, prompt)
+    repositories.insert_deck_cards(connection, deck_id, words)
     return {"id": deck_id, "name": name, "words": words, "prompt": prompt}
 
 
@@ -126,7 +134,7 @@ def update_deck(
     if row is None:
         return None
 
-    words = json.loads(row["words"])
+    words = repositories.list_deck_cards(connection, deck_id)
     prompt = effective_prompt(
         submitted_prompt if submitted_prompt is not None else row["prompt"]
     )
@@ -147,9 +155,8 @@ def update_deck(
                     existing_tags.append(tag)
                     seen_tags.add(tag.casefold())
 
-    repositories.update_deck(
-        connection, deck_id, name, json.dumps(words), prompt
-    )
+    repositories.update_deck(connection, deck_id, name, prompt)
+    repositories.insert_deck_cards(connection, deck_id, words)
     return {
         "id": deck_id,
         "name": name,
@@ -169,7 +176,7 @@ def browse_deck(
     if deck is None:
         return None
 
-    words = json.loads(deck["words"])
+    words = repositories.list_deck_cards(connection, deck_id)
     schedules = {}
     if now is not None:
         schedules = {
