@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="container three-pane-layout">
-    <!-- Pane 1: Header & Stats Bar (plus deck menu/editor views when active) -->
+    <!-- Pane 1: Header & Stats Bar Only -->
     <aside class="pane pane-left" aria-label="Navigation and deck statistics">
         <header>
             <h1>Anki AI Flashcard Clone</h1>
@@ -22,7 +22,10 @@
             <span>Studied: <span id="studiedCount">0</span></span>
             <button id="returnToDeckMenuBtn" class="btn-mini" type="button">Decks</button>
         </div>
+    </aside>
 
+    <!-- Pane 2: Active Workspace (Deck List, Deck Editor, or Full-Height Flashcard + Controls) -->
+    <main class="pane pane-center" aria-label="Main workspace">
         <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
             <div class="deck-menu-heading">
                 <h2>Your decks</h2>
@@ -54,10 +57,7 @@
                 <button id="cancelEditorBtn" class="btn btn-show" type="button">Cancel</button>
             </div>
         </section>
-    </aside>
 
-    <!-- Pane 2: Full-Height Flashcard & Bottom Controls -->
-    <main class="pane pane-center" aria-label="Flashcard study area">
         <div id="cardWrapper" class="flashcard-wrapper">
             <div id="flashcard" class="flashcard">
                 <div class="card-face card-front">
