@@ -5,7 +5,7 @@ from typing import Generator
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def get_db() -> sqlite3.Connection:

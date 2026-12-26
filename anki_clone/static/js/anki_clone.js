@@ -18,7 +18,7 @@
 
     const apiUrls = {
         decks: document.body.dataset.decksUrl,
-        cardCache: document.body.dataset.cardCacheUrl,
+        cards: document.body.dataset.cardsUrl,
         settings: document.body.dataset.settingsUrl
     };
     const promptToken = document.body.dataset.promptToken;
@@ -574,7 +574,7 @@
 
         if (!forceRefresh) {
             try {
-                const cacheRes = await fetch(apiUrls.cardCache, {
+                const cardRes = await fetch(apiUrls.cards, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -584,13 +584,13 @@
                         grounding: useGrounding
                     })
                 });
-                if (!cacheRes.ok) {
-                    throw new Error(`Database cache request failed: HTTP ${cacheRes.status}`);
+                if (!cardRes.ok) {
+                    throw new Error(`Database card lookup failed: HTTP ${cardRes.status}`);
                 }
-                const cachedData = await cacheRes.json();
+                const cardData = await cardRes.json();
 
-                if (cachedData.found) {
-                    const resultObj = { text: cachedData.back, sources: cachedData.sources || [] };
+                if (cardData.found) {
+                    const resultObj = { text: cardData.back, sources: cardData.sources || [] };
                     responseCache[cacheKey] = resultObj;
                     if (renderOutput) renderResult(resultObj);
                     return 'cached';
@@ -668,7 +668,7 @@
             let saveError = null;
 
             try {
-                const saveRes = await fetch(apiUrls.cardCache, {
+                const saveRes = await fetch(apiUrls.cards, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

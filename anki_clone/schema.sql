@@ -34,23 +34,15 @@ CREATE TABLE card_tags (
 );
 
 CREATE TABLE cards (
-    front TEXT PRIMARY KEY CHECK (length(trim(front)) > 0),
-    back TEXT NOT NULL,
-    sources TEXT NOT NULL DEFAULT '[]',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE ai_card_cache (
-    front TEXT NOT NULL CHECK (length(trim(front)) > 0),
+    front TEXT PRIMARY KEY COLLATE NOCASE
+        CHECK (length(trim(front)) > 0),
     prompt_hash TEXT NOT NULL CHECK (length(prompt_hash) = 64),
     model TEXT NOT NULL CHECK (length(trim(model)) > 0),
     grounding INTEGER NOT NULL CHECK (grounding IN (0, 1)),
     back TEXT NOT NULL,
     sources TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (front, prompt_hash, model, grounding)
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE card_schedule (
@@ -74,6 +66,6 @@ CREATE TABLE deck_scheduler_state (
     reps INTEGER NOT NULL DEFAULT 0 CHECK (reps >= 0)
 );
 
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 
 COMMIT;

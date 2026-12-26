@@ -2,13 +2,7 @@ import sqlite3
 from typing import Any
 
 
-def get_card(connection: sqlite3.Connection, front: str) -> sqlite3.Row | None:
-    return connection.execute(
-        "SELECT back, sources FROM cards WHERE front = ?", (front,)
-    ).fetchone()
-
-
-def get_cached_explanation(
+def get_card(
     connection: sqlite3.Connection,
     front: str,
     prompt_hash: str,
@@ -18,14 +12,14 @@ def get_cached_explanation(
     return connection.execute(
         """
             SELECT back, sources
-            FROM ai_card_cache
+            FROM cards
             WHERE front = ? AND prompt_hash = ? AND model = ? AND grounding = ?
         """,
         (front, prompt_hash, model, int(grounding)),
     ).fetchone()
 
 
-def save_cached_explanation(
+def save_card(
     connection: sqlite3.Connection,
     front: str,
     prompt_hash: str,
@@ -36,34 +30,18 @@ def save_cached_explanation(
 ) -> None:
     connection.execute(
         """
-            INSERT INTO ai_card_cache
+            INSERT INTO cards
                 (front, prompt_hash, model, grounding, back, sources)
             VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(front, prompt_hash, model, grounding) DO UPDATE SET
+            ON CONFLICT(front) DO UPDATE SET
+                prompt_hash = excluded.prompt_hash,
+                model = excluded.model,
+                grounding = excluded.grounding,
                 back = excluded.back,
                 sources = excluded.sources,
                 updated_at = CURRENT_TIMESTAMP
         """,
         (front, prompt_hash, model, int(grounding), back, sources),
-    )
-
-
-def save_card(
-    connection: sqlite3.Connection,
-    front: str,
-    back: str,
-    sources: str,
-) -> None:
-    connection.execute(
-        """
-            INSERT INTO cards (front, back, sources)
-            VALUES (?, ?, ?)
-            ON CONFLICT(front) DO UPDATE SET
-                back = excluded.back,
-                sources = excluded.sources,
-                updated_at = CURRENT_TIMESTAMP
-        """,
-        (front, back, sources),
     )
 
 

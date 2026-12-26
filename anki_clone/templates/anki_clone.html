@@ -4,7 +4,7 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/anki_clone.css') }}">
 {% endblock %}
-{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-card-cache-url="{{ url_for('cards.lookup_card_cache') }}" data-settings-url="{{ url_for('pages.settings') }}" data-prompt-token="{{ prompt_token }}"{% endblock %}
+{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-cards-url="{{ url_for('cards.lookup_card') }}" data-settings-url="{{ url_for('pages.settings') }}" data-prompt-token="{{ prompt_token }}"{% endblock %}
 
 {% block content %}
 <div class="container three-pane-layout">

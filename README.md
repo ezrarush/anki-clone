@@ -12,6 +12,9 @@ the package under `anki_clone/templates/` and `anki_clone/static/`.
 Each deck stores its own AI explanation prompt. The deck editor starts with an
 AI-500-focused prompt and requires the `[INSERT TERM HERE]` token, which is
 replaced with the current card front before an explanation is requested.
+The database stores only the latest AI explanation for each card front;
+generating an explanation with a different prompt, model, or grounding setting
+replaces the prior one rather than keeping a history.
 
 Uploaded term lists can mark tags with double asterisks, such as
 `Azure Active Directory (Azure AD) **LEGACY**`. Tags are stored with the card

@@ -53,38 +53,12 @@ class FlaskApplicationTests(unittest.TestCase):
                 if page == "/":
                     self.assertIn('data-decks-url="/api/decks"', html)
                     self.assertIn('data-settings-url="/settings"', html)
-                    self.assertIn('data-card-cache-url="/api/card-cache"', html)
+                    self.assertIn('data-cards-url="/api/card"', html)
                     self.assertIn('id="backTerm"', html)
                     self.assertIn('id="browseFillMissingBtn"', html)
                     self.assertIn("[INSERT TERM HERE]", html)
                 self.assert_asset_is_served(stylesheet)
                 self.assert_asset_is_served(script)
-
-    def test_card_cache_round_trip_and_validation(self):
-        self.assertEqual(
-            self.client.get("/api/card?front=mitosis").get_json(),
-            {"found": False},
-        )
-        self.assertEqual(self.client.post("/api/card", json=[]).status_code, 400)
-
-        response = self.client.post(
-            "/api/card",
-            json={
-                "front": "mitosis",
-                "back": "Cell division",
-                "sources": [{"title": "Source", "uri": "https://example.test"}],
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), {"status": "saved"})
-        self.assertEqual(
-            self.client.get("/api/card?front=mitosis").get_json(),
-            {
-                "found": True,
-                "back": "Cell division",
-                "sources": [{"title": "Source", "uri": "https://example.test"}],
-            },
-        )
 
     def test_deck_prompt_requires_term_placeholder(self):
         response = self.client.post(
@@ -99,28 +73,31 @@ class FlaskApplicationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("[INSERT TERM HERE]", response.get_json()["error"])
 
-    def test_explanation_cache_is_scoped_to_prompt_model_and_grounding(self):
+    def test_card_stores_only_the_latest_explanation_for_its_context(self):
         context = {
             "front": "RAG",
             "prompt": "Explain [INSERT TERM HERE] for AI-500.",
             "model": "gemma-4-26b-a4b-it",
             "grounding": False,
         }
-        lookup_url = "/api/card-cache"
 
         self.assertEqual(
-            self.client.post(lookup_url, json=context).get_json(),
+            self.client.post("/api/card", json=[]).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post("/api/card", json=context).get_json(),
             {"found": False},
         )
         self.assertEqual(
             self.client.put(
-                lookup_url,
+                "/api/card",
                 json={**context, "back": "Retrieval-augmented generation", "sources": []},
             ).get_json(),
             {"status": "saved"},
         )
         self.assertEqual(
-            self.client.post(lookup_url, json=context).get_json(),
+            self.client.post("/api/card", json=context).get_json(),
             {
                 "found": True,
                 "back": "Retrieval-augmented generation",
@@ -134,9 +111,38 @@ class FlaskApplicationTests(unittest.TestCase):
         ):
             with self.subTest(context=changed_context):
                 self.assertEqual(
-                    self.client.post(lookup_url, json=changed_context).get_json(),
+                    self.client.post("/api/card", json=changed_context).get_json(),
                     {"found": False},
                 )
+
+        latest_context = {**context, "model": "gemini-2.5-flash"}
+        self.assertEqual(
+            self.client.put(
+                "/api/card",
+                json={**latest_context, "back": "Latest explanation"},
+            ).get_json(),
+            {"status": "saved"},
+        )
+        self.assertEqual(
+            self.client.post("/api/card", json=latest_context).get_json(),
+            {"found": True, "back": "Latest explanation", "sources": []},
+        )
+        self.assertEqual(
+            self.client.post("/api/card", json=context).get_json(),
+            {"found": False},
+        )
+
+        with self.app.app_context():
+            connection = get_db()
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM cards").fetchone()[0],
+                1,
+            )
+            self.assertIsNone(
+                connection.execute(
+                    "SELECT name FROM sqlite_master WHERE name = 'ai_card_cache'"
+                ).fetchone()
+            )
 
     def test_deck_crud_preserves_existing_words_and_debug_browse(self):
         custom_prompt = "Define [INSERT TERM HERE] accurately for my course."
@@ -351,7 +357,7 @@ class FlaskApplicationTests(unittest.TestCase):
         with self.app.app_context():
             connection = get_db()
             self.assertEqual(
-                connection.execute("PRAGMA user_version").fetchone()[0], 1
+                connection.execute("PRAGMA user_version").fetchone()[0], 2
             )
             deck_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(decks)")
