@@ -426,7 +426,7 @@
             currentCard = null;
             cardWrapper.style.display = 'none';
             controlsSection.style.display = 'none';
-            completionSection.style.display = 'block';
+            completionSection.style.display = 'flex';
             completionText.textContent = study.counts.remaining === 0
                 ? 'You have reviewed all the cards due in this deck.'
                 : 'No cards are available right now. Come back when the next learning step is due.';
