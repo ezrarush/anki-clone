@@ -54,6 +54,11 @@ class FlaskApplicationTests(unittest.TestCase):
                     self.assertIn('data-decks-url="/api/decks"', html)
                     self.assertIn('data-settings-url="/settings"', html)
                     self.assertIn('data-cards-url="/api/card"', html)
+                    self.assertIn('id="browseCardList"', html)
+                    self.assertLess(
+                        html.index('class="pane pane-right"'),
+                        html.index('id="browseCardList"'),
+                    )
                     self.assertIn('id="backTerm"', html)
                     self.assertIn('id="browseFillMissingBtn"', html)
                     self.assertIn("[INSERT TERM HERE]", html)
@@ -186,6 +191,32 @@ class FlaskApplicationTests(unittest.TestCase):
             "Not initialized",
         )
 
+    def test_browse_marks_cards_without_saved_backs(self):
+        deck = self.create_deck(
+            words=[{"front": "Saved back"}, {"front": "Missing back"}]
+        )
+        saved = self.client.put(
+            "/api/card",
+            json={
+                "front": "Saved back",
+                "prompt": "Explain [INSERT TERM HERE].",
+                "model": "test-model",
+                "grounding": False,
+                "back": "A saved explanation.",
+            },
+        )
+        self.assertEqual(saved.status_code, 200)
+
+        response = self.client.get(f"/api/decks/{deck['id']}/browse")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [
+                (card["front"], card["has_back"])
+                for card in response.get_json()["cards"]
+            ],
+            [("Saved back", True), ("Missing back", False)],
+        )
+
     def test_asterisk_tags_display_and_legacy_study_filter(self):
         deck = self.create_deck(
             name="Directory terms",
@@ -214,6 +245,7 @@ class FlaskApplicationTests(unittest.TestCase):
             browsed["cards"][1],
             {
                 "front": "Azure Active Directory (Azure AD)",
+                "has_back": False,
                 "note": "",
                 "tags": ["LEGACY"],
             },

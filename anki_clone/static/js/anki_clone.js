@@ -40,6 +40,7 @@
     const editorStatus = document.getElementById('editorStatus');
     const saveDeckBtn = document.getElementById('saveDeckBtn');
     const statsBar = document.getElementById('statsBar');
+    const browseCardList = document.getElementById('browseCardList');
     const cardWrapper = document.getElementById('cardWrapper');
     const controlsSection = document.getElementById('controlsSection');
     const browseControls = document.getElementById('browseControls');
@@ -87,6 +88,13 @@
     browseNextBtn.addEventListener('click', () => showBrowseCard(browseIndex + 1));
     browseFillMissingBtn.addEventListener('click', retrieveMissingBrowseBacks);
     browseBackBtn.addEventListener('click', returnToDeckMenu);
+    browseCardList.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest('button[data-card-index]');
+        if (!button) return;
+        const index = Number(button.dataset.cardIndex);
+        if (Number.isInteger(index)) showBrowseCard(index);
+    });
     saveDeckBtn.addEventListener('click', saveDeck);
     ratingBtns.forEach((button, index) => {
         button.addEventListener('click', () => handleRating(ratingActions[index]));
@@ -339,6 +347,7 @@
         uploadSection.style.display = 'none';
         completionSection.style.display = 'none';
         statsBar.style.display = 'flex';
+        browseCardList.style.display = 'none';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'grid';
         browseControls.style.display = 'none';
@@ -361,6 +370,7 @@
         uploadSection.style.display = 'none';
         completionSection.style.display = 'none';
         statsBar.style.display = 'none';
+        browseCardList.style.display = 'flex';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'none';
         browseControls.style.display = 'grid';
@@ -369,10 +379,33 @@
         showBrowseCard(0);
     }
 
+    function renderBrowseCardList() {
+        browseCardList.innerHTML = browseCards.map((card, index) => `
+            <button
+                class="browse-card-item${card.has_back ? '' : ' is-missing-back'}${index === browseIndex ? ' is-current' : ''}"
+                type="button"
+                data-card-index="${index}"
+                aria-current="${index === browseIndex}"
+                aria-label="${escapeHtml(card.front)}${card.has_back ? ', back saved' : ', missing back'}">
+                <span class="browse-card-front">${escapeHtml(card.front)}</span>
+                <span class="browse-card-status">${card.has_back ? 'Back saved' : 'Missing back'}</span>
+            </button>
+        `).join('');
+    }
+
+    function markBrowseCardBackSaved(front) {
+        if (!isBrowseMode) return;
+        const card = browseCards.find(item => item.front === front);
+        if (!card || card.has_back) return;
+        card.has_back = true;
+        renderBrowseCardList();
+    }
+
     function showBrowseCard(index) {
         if (index < 0 || index >= browseCards.length) return;
         browseIndex = index;
         const card = browseCards[browseIndex];
+        renderBrowseCardList();
         currentCard = {
             front: card.front,
             customNote: card.note || null,
@@ -408,6 +441,7 @@
         cardWrapper.style.display = 'none';
         controlsSection.style.display = 'none';
         browseControls.style.display = 'none';
+        browseCardList.style.display = 'none';
         studyStatus.textContent = '';
         statsBar.style.display = 'none';
         completionSection.style.display = 'none';
@@ -522,7 +556,11 @@
     async function retrieveMissingBrowseBacks() {
         if (!isBrowseMode || browseFillMissingBtn.disabled) return;
 
-        const cards = [...browseCards];
+        const cards = browseCards.filter(card => !card.has_back);
+        if (cards.length === 0) {
+            browseBulkStatus.textContent = 'All cards already have saved backs.';
+            return;
+        }
         let cachedCount = 0;
         let retrievedCount = 0;
         let failedCount = 0;
@@ -535,7 +573,11 @@
         try {
             for (let index = 0; index < cards.length; index++) {
                 browseBulkStatus.textContent = `Checking card ${index + 1} of ${cards.length}...`;
-                const result = await fetchExplanation(cards[index], false, false);
+                const card = cards[index];
+                const result = await fetchExplanation({
+                    ...card,
+                    customNote: card.note || null
+                }, false, false);
                 if (result === 'cached') {
                     cachedCount++;
                 } else if (result === 'generated') {
@@ -561,8 +603,9 @@
         const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
         const useGrounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
         const cacheFront = card.scheduleFront || card.front;
+        const customNote = card.customNote || card.note;
         const prompt = activeDeckPrompt.replaceAll(promptToken, cacheFront)
-            + (card.customNote ? `\n\nAdditional card note: ${card.customNote}` : '');
+            + (customNote ? `\n\nAdditional card note: ${customNote}` : '');
         const cacheKey = `${model}|${useGrounding}|${prompt}`;
 
         modelBadge.textContent = `${model}${useGrounding ? ' + Google Search' : ''}`;
@@ -592,6 +635,7 @@
                 if (cardData.found) {
                     const resultObj = { text: cardData.back, sources: cardData.sources || [] };
                     responseCache[cacheKey] = resultObj;
+                    if (!saveError) markBrowseCardBackSaved(cacheFront);
                     if (renderOutput) renderResult(resultObj);
                     return 'cached';
                 }

@@ -177,6 +177,7 @@ def browse_deck(
         return None
 
     words = repositories.list_deck_cards(connection, deck_id)
+    back_status = repositories.get_deck_card_back_status(connection, deck_id)
     schedules = {}
     if now is not None:
         schedules = {
@@ -187,6 +188,7 @@ def browse_deck(
     cards = []
     for word in words:
         card = {"front": word["front"], "note": word.get("note", "")}
+        card["has_back"] = back_status.get(word["front"], False)
         if "tags" in word:
             card["tags"] = word["tags"]
         if now is not None:
