@@ -8,25 +8,26 @@
 
 {% block content %}
 <div class="container three-pane-layout">
-    <!-- Pane 1: Header & Stats Bar Only -->
+    <!-- Pane 1: Stats Bar Only -->
     <aside class="pane pane-left" aria-label="Navigation and deck statistics">
-        <header>
-            <h1>Anki AI Flashcard Clone</h1>
-            <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
-            <a class="settings-link" href="{{ url_for('pages.settings') }}">Settings</a>
-        </header>
-
         <div id="statsBar" class="stats-bar">
-            <strong id="currentDeckName"></strong>
+            <div class="stats-bar-header">
+                <button id="returnToDeckMenuBtn" class="btn-mini btn-back-arrow" type="button" aria-label="Back to decks" title="Back to decks">&#8592;</button>
+                <strong id="currentDeckName"></strong>
+            </div>
             <span>Remaining: <span id="remainingCount">0</span></span>
             <span>Studied: <span id="studiedCount">0</span></span>
-            <button id="returnToDeckMenuBtn" class="btn-mini" type="button">Decks</button>
         </div>
     </aside>
 
     <!-- Pane 2: Active Workspace (Deck List, Deck Editor, or Full-Height Flashcard + Controls) -->
     <main class="pane pane-center" aria-label="Main workspace">
         <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
+            <header>
+                <h1>Anki AI Flashcard Clone</h1>
+                <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
+                <a class="settings-link" href="{{ url_for('pages.settings') }}">Settings</a>
+            </header>
             <div class="deck-menu-heading">
                 <h2>Your decks</h2>
                 <button id="createDeckBtn" class="btn btn-good" type="button">Create deck</button>
