@@ -123,6 +123,46 @@ def get_deck(
     }
 
 
+def export_deck(
+    connection: sqlite3.Connection, deck_id: int
+) -> dict[str, Any] | None:
+    deck = repositories.get_deck(connection, deck_id)
+    if deck is None:
+        return None
+
+    saved_explanations = repositories.get_deck_card_explanation_metadata(
+        connection, deck_id
+    )
+    cards = []
+    for word in repositories.list_deck_cards(connection, deck_id):
+        card = {
+            "front": word["front"],
+            "note": word.get("note", ""),
+            "tags": word.get("tags", []),
+            "explanation": None,
+        }
+        saved = saved_explanations[word["front"]]
+        if saved["model"] is not None:
+            card["explanation"] = {
+                "back": saved["back"],
+                "sources": json.loads(saved["sources"]) if saved["sources"] else [],
+                "prompt_hash": saved["prompt_hash"],
+                "model": saved["model"],
+                "grounding": bool(saved["grounding"]),
+            }
+        cards.append(card)
+
+    return {
+        "format": "anki-clone-deck",
+        "version": 1,
+        "deck": {
+            "name": deck["name"],
+            "prompt": effective_prompt(deck["prompt"]),
+        },
+        "cards": cards,
+    }
+
+
 def create_deck(
     connection: sqlite3.Connection, data: Any
 ) -> dict[str, Any]:

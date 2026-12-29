@@ -1,7 +1,10 @@
 from datetime import datetime, timezone
+import io
+import json
 import sqlite3
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
+from werkzeug.utils import secure_filename
 
 from ..database import get_db, transaction
 from ..services import decks, study
@@ -53,6 +56,30 @@ def get_deck(deck_id: int):
     if deck is None:
         return jsonify({"error": "Deck not found"}), 404
     return jsonify(deck)
+
+
+@decks_bp.get("/api/decks/<int:deck_id>/export")
+def export_deck(deck_id: int):
+    deck_export = decks.export_deck(get_db(), deck_id)
+    if deck_export is None:
+        return jsonify({"error": "Deck not found"}), 404
+
+    deck_name = deck_export["deck"]["name"]
+    filename = secure_filename(deck_name) or f"deck-{deck_id}"
+    payload = json.dumps(
+        deck_export,
+        ensure_ascii=False,
+        indent=2,
+    ).encode("utf-8")
+    response = send_file(
+        io.BytesIO(payload),
+        mimetype="application/json",
+        as_attachment=True,
+        download_name=f"{filename}.json",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @decks_bp.put("/api/decks/<int:deck_id>")

@@ -285,6 +285,10 @@ h1 {
     padding: 8px 10px;
 }
 
+.deck-actions a.btn {
+    text-decoration: none;
+}
+
 .deck-option-toggle {
     display: flex;
     align-items: center;

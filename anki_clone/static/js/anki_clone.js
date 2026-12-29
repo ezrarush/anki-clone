@@ -215,6 +215,7 @@
                     </label>
                     <button class="btn btn-good" type="button" data-action="start" data-deck-id="${deck.id}">Start</button>
                     <button class="btn btn-show" type="button" data-action="browse" data-deck-id="${deck.id}">Browse</button>
+                    <a class="btn btn-show" href="${deckUrl(deck.id)}/export">Export JSON</a>
                     <button class="btn btn-show" type="button" data-action="edit" data-deck-id="${deck.id}">Update word list</button>
                 </div>
             </article>

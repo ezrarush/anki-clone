@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -77,6 +78,80 @@ class FlaskApplicationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("[INSERT TERM HERE]", response.get_json()["error"])
+
+    def test_deck_export_download_includes_cards_and_saved_explanations(self):
+        prompt = "Explain [INSERT TERM HERE] briefly."
+        deck = self.create_deck(
+            name="Export deck",
+            words=[
+                {"front": "RAG **AI**", "note": "Course term"},
+                {"front": "No explanation"},
+            ],
+            prompt=prompt,
+        )
+        save_response = self.client.put(
+            "/api/card",
+            json={
+                "front": "RAG",
+                "prompt": prompt.replace("[INSERT TERM HERE]", "RAG")
+                + "\n\nAdditional card note: Course term",
+                "model": "test-model",
+                "grounding": True,
+                "back": "Retrieval-augmented generation.",
+                "sources": [{"title": "Example", "uri": "https://example.test"}],
+            },
+        )
+        self.assertEqual(save_response.status_code, 200)
+
+        response = self.client.get(f"/api/decks/{deck['id']}/export")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "application/json")
+        self.assertIn(
+            'attachment; filename=Export_deck.json',
+            response.headers["Content-Disposition"],
+        )
+        exported = response.get_json()
+        self.assertEqual(exported["format"], "anki-clone-deck")
+        self.assertEqual(exported["version"], 1)
+        self.assertEqual(
+            exported["deck"], {"name": "Export deck", "prompt": prompt}
+        )
+        self.assertEqual(
+            exported["cards"],
+            [
+                {
+                    "front": "RAG",
+                    "note": "Course term",
+                    "tags": ["AI"],
+                    "explanation": {
+                        "back": "Retrieval-augmented generation.",
+                        "sources": [
+                            {
+                                "title": "Example",
+                                "uri": "https://example.test",
+                            }
+                        ],
+                        "prompt_hash": hashlib.sha256(
+                            (
+                                prompt.replace("[INSERT TERM HERE]", "RAG")
+                                + "\n\nAdditional card note: Course term"
+                            ).encode("utf-8")
+                        ).hexdigest(),
+                        "model": "test-model",
+                        "grounding": True,
+                    },
+                },
+                {
+                    "front": "No explanation",
+                    "note": "",
+                    "tags": [],
+                    "explanation": None,
+                },
+            ],
+        )
+        self.assertEqual(
+            self.client.get("/api/decks/999/export").status_code, 404
+        )
 
     def test_card_stores_only_the_latest_explanation_for_its_context(self):
         context = {

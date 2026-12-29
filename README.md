@@ -22,6 +22,10 @@ and shown as badges on its front. LEGACY cards are excluded from study sessions
 by default; enable **Include LEGACY** for a deck before selecting **Start** to
 include them.
 
+Use **Export JSON** on a deck to download its prompt, cards, notes, tags, and
+any saved explanation with its sources and generation settings. The export
+includes a format version for future compatibility.
+
 Enable **Show scheduling debug information while studying** on the Settings
 page to inspect a card's queue, due time, interval, ease factor, learning-step
 progress, repetitions, and lapses.
