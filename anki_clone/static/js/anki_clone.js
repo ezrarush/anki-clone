@@ -555,6 +555,7 @@
         if (event && (event.target.tagName === 'BUTTON' || event.target.tagName === 'A')) {
             return;
         }
+        if (window.getSelection()?.toString()) return;
 
         flashcard.classList.toggle('flipped');
         const isFlipped = flashcard.classList.contains('flipped');
@@ -854,6 +855,9 @@
     // Keyboard shortcuts: Space to flip, 1-4 to rate when flipped
     document.addEventListener('keydown', (e) => {
         if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') {
+            return;
+        }
+        if (e.code === 'Space' && window.getSelection()?.toString()) {
             return;
         }
         if (!currentCard || cardWrapper.style.display === 'none') {

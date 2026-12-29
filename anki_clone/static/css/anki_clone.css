@@ -425,6 +425,8 @@ h1 {
     padding: 24px 24px 36px;
     box-sizing: border-box;
     text-align: center;
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 .card-front {
