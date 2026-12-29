@@ -320,9 +320,15 @@
     async function browseDeck(deckId) {
         menuStatus.textContent = 'Loading cards...';
         schedulingDebugEnabled = localStorage.getItem('anki_debug_mode') === 'true';
-        const debugQuery = schedulingDebugEnabled ? '?debug=1' : '';
+        const model = localStorage.getItem('gemini_model') || 'gemma-4-26b-a4b-it';
+        const grounding = localStorage.getItem('gemini_grounding') === 'true' && !model.startsWith('gemma-');
+        const query = new URLSearchParams({
+            model,
+            grounding: String(grounding)
+        });
+        if (schedulingDebugEnabled) query.set('debug', '1');
         try {
-            const response = await fetch(`${browseUrl(deckId)}${debugQuery}`);
+            const response = await fetch(`${browseUrl(deckId)}?${query}`);
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
             startBrowsing(data);
@@ -393,11 +399,19 @@
         `).join('');
     }
 
-    function markBrowseCardBackSaved(front) {
+    function markBrowseCardBackSaved(front, explanation) {
         if (!isBrowseMode) return;
         const card = browseCards.find(item => item.front === front);
         if (!card || card.has_back) return;
         card.has_back = true;
+        card.back = explanation.text;
+        card.sources = explanation.sources || [];
+        if (currentCard?.front === front) {
+            currentCard.savedExplanation = {
+                text: card.back,
+                sources: card.sources
+            };
+        }
         renderBrowseCardList();
     }
 
@@ -406,17 +420,25 @@
         browseIndex = index;
         const card = browseCards[browseIndex];
         renderBrowseCardList();
+        const savedExplanation = card.has_back
+            ? { text: card.back, sources: card.sources || [] }
+            : null;
         currentCard = {
             front: card.front,
             customNote: card.note || null,
-            tags: card.tags || []
+            tags: card.tags || [],
+            savedExplanation
         };
         flashcard.classList.remove('flipped');
         cardWrapper.classList.remove('is-flipped');
         renderCardFront(currentCard);
-        aiOutput.innerHTML = 'Flip card to generate explanation...';
-        sourcesSection.style.display = 'none';
-        sourcesList.innerHTML = '';
+        if (savedExplanation) {
+            renderResult(savedExplanation);
+        } else {
+            aiOutput.innerHTML = 'Flip card to generate explanation...';
+            sourcesSection.style.display = 'none';
+            sourcesList.innerHTML = '';
+        }
         studyStatus.textContent = '';
         browsePosition.textContent = `${browseIndex + 1} / ${browseCards.length} - ${browseDeckName}`;
         browsePrevBtn.disabled = browseIndex === 0;
@@ -541,7 +563,7 @@
         showBtn.style.display = isFlipped || isBrowseMode ? 'none' : 'block';
         ratingBtns.forEach(btn => btn.style.display = !isBrowseMode && isFlipped ? 'block' : 'none');
 
-        if (isFlipped && currentCard) {
+        if (isFlipped && currentCard && (!isBrowseMode || !currentCard.savedExplanation)) {
             fetchExplanation(currentCard, false);
         }
     }
@@ -635,7 +657,7 @@
                 if (cardData.found) {
                     const resultObj = { text: cardData.back, sources: cardData.sources || [] };
                     responseCache[cacheKey] = resultObj;
-                    if (!saveError) markBrowseCardBackSaved(cacheFront);
+                    if (!saveError) markBrowseCardBackSaved(cacheFront, resultObj);
                     if (renderOutput) renderResult(resultObj);
                     return 'cached';
                 }

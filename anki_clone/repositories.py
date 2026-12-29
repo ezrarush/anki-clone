@@ -67,12 +67,13 @@ def get_deck(connection: sqlite3.Connection, deck_id: int) -> sqlite3.Row | None
     ).fetchone()
 
 
-def get_deck_card_back_status(
+def get_deck_card_explanation_metadata(
     connection: sqlite3.Connection, deck_id: int
-) -> dict[str, bool]:
+) -> dict[str, sqlite3.Row]:
     rows = connection.execute(
         """
-            SELECT dc.front,
+            SELECT dc.front, c.prompt_hash, c.model, c.grounding,
+                   c.back, c.sources,
                    CASE WHEN length(trim(c.back)) > 0 THEN 1 ELSE 0 END AS has_back
             FROM deck_cards AS dc
             LEFT JOIN cards AS c ON c.front = dc.front
@@ -80,7 +81,7 @@ def get_deck_card_back_status(
         """,
         (deck_id,),
     ).fetchall()
-    return {row["front"]: bool(row["has_back"]) for row in rows}
+    return {row["front"]: row for row in rows}
 
 
 def list_deck_cards(

@@ -192,14 +192,16 @@ class FlaskApplicationTests(unittest.TestCase):
         )
 
     def test_browse_marks_cards_without_saved_backs(self):
+        prompt = "Explain [INSERT TERM HERE]."
         deck = self.create_deck(
-            words=[{"front": "Saved back"}, {"front": "Missing back"}]
+            words=[{"front": "Saved back"}, {"front": "Missing back"}],
+            prompt=prompt,
         )
         saved = self.client.put(
             "/api/card",
             json={
                 "front": "Saved back",
-                "prompt": "Explain [INSERT TERM HERE].",
+                "prompt": prompt.replace("[INSERT TERM HERE]", "Saved back"),
                 "model": "test-model",
                 "grounding": False,
                 "back": "A saved explanation.",
@@ -207,7 +209,10 @@ class FlaskApplicationTests(unittest.TestCase):
         )
         self.assertEqual(saved.status_code, 200)
 
-        response = self.client.get(f"/api/decks/{deck['id']}/browse")
+        browse_url = f"/api/decks/{deck['id']}/browse"
+        response = self.client.get(
+            f"{browse_url}?model=test-model&grounding=false"
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             [
@@ -216,6 +221,15 @@ class FlaskApplicationTests(unittest.TestCase):
             ],
             [("Saved back", True), ("Missing back", False)],
         )
+        saved_card = response.get_json()["cards"][0]
+        self.assertEqual(saved_card["back"], "A saved explanation.")
+        self.assertEqual(saved_card["sources"], [])
+        stale_context = self.client.get(
+            f"{browse_url}?model=other-model&grounding=false"
+        )
+        stale_card = stale_context.get_json()["cards"][0]
+        self.assertFalse(stale_card["has_back"])
+        self.assertNotIn("back", stale_card)
 
     def test_asterisk_tags_display_and_legacy_study_filter(self):
         deck = self.create_deck(

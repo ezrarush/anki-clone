@@ -1,10 +1,17 @@
+import hashlib
+import json
 import re
 import sqlite3
 from typing import Any
 
 from .. import repositories
 from ..scheduler import new_card_schedule, schedule_debug_info
-from .prompts import DEFAULT_DECK_PROMPT, effective_prompt, validate_prompt
+from .prompts import (
+    DEFAULT_DECK_PROMPT,
+    PROMPT_TOKEN,
+    effective_prompt,
+    validate_prompt,
+)
 
 _TAG_PATTERN = re.compile(r"\*\*([^*\r\n]+)\*\*")
 
@@ -171,13 +178,18 @@ def browse_deck(
     connection: sqlite3.Connection,
     deck_id: int,
     now: int | None = None,
+    model: str | None = None,
+    grounding: bool | None = None,
 ) -> dict[str, Any] | None:
     deck = repositories.get_deck(connection, deck_id)
     if deck is None:
         return None
 
     words = repositories.list_deck_cards(connection, deck_id)
-    back_status = repositories.get_deck_card_back_status(connection, deck_id)
+    saved_explanations = repositories.get_deck_card_explanation_metadata(
+        connection, deck_id
+    )
+    prompt_template = effective_prompt(deck["prompt"])
     schedules = {}
     if now is not None:
         schedules = {
@@ -188,7 +200,27 @@ def browse_deck(
     cards = []
     for word in words:
         card = {"front": word["front"], "note": word.get("note", "")}
-        card["has_back"] = back_status.get(word["front"], False)
+        card_prompt = prompt_template.replace(PROMPT_TOKEN, word["front"])
+        if word.get("note"):
+            card_prompt += f"\n\nAdditional card note: {word['note']}"
+        prompt_hash = hashlib.sha256(card_prompt.encode("utf-8")).hexdigest()
+        saved_explanation = saved_explanations[word["front"]]
+        has_back = bool(
+            model is not None
+            and grounding is not None
+            and saved_explanation["has_back"]
+            and saved_explanation["prompt_hash"] == prompt_hash
+            and saved_explanation["model"] == model.strip()
+            and saved_explanation["grounding"] == int(grounding)
+        )
+        card["has_back"] = has_back
+        if has_back:
+            card["back"] = saved_explanation["back"]
+            card["sources"] = (
+                json.loads(saved_explanation["sources"])
+                if saved_explanation["sources"]
+                else []
+            )
         if "tags" in word:
             card["tags"] = word["tags"]
         if now is not None:
@@ -206,7 +238,7 @@ def browse_deck(
         "deck": {
             "id": deck["id"],
             "name": deck["name"],
-            "prompt": effective_prompt(deck["prompt"]),
+            "prompt": prompt_template,
         },
         "cards": cards,
     }

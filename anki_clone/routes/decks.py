@@ -74,8 +74,23 @@ def update_deck(deck_id: int):
 @decks_bp.get("/api/decks/<int:deck_id>/browse")
 def browse_deck(deck_id: int):
     debug = request.args.get("debug") == "1"
+    model = request.args.get("model")
+    grounding_value = request.args.get("grounding")
+    grounding = None
+    if model is not None or grounding_value is not None:
+        if not model or grounding_value not in {"true", "false"}:
+            return (
+                jsonify({"error": "model and grounding must be provided together"}),
+                400,
+            )
+        model = model.strip()
+        if not model:
+            return jsonify({"error": "model must not be empty"}), 400
+        grounding = grounding_value == "true"
     now = int(datetime.now(timezone.utc).timestamp()) if debug else None
-    result = decks.browse_deck(get_db(), deck_id, now)
+    result = decks.browse_deck(
+        get_db(), deck_id, now, model=model, grounding=grounding
+    )
     if result is None:
         return jsonify({"error": "Deck not found"}), 404
     return jsonify(result)
