@@ -658,7 +658,7 @@
                 if (cardData.found) {
                     const resultObj = { text: cardData.back, sources: cardData.sources || [] };
                     responseCache[cacheKey] = resultObj;
-                    if (!saveError) markBrowseCardBackSaved(cacheFront, resultObj);
+                    markBrowseCardBackSaved(cacheFront, resultObj);
                     if (renderOutput) renderResult(resultObj);
                     return 'cached';
                 }
