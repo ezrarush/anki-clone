@@ -1,21 +1,11 @@
 # Anki Clone
 
 This Flask app stores decks, cards, tags, and per-card spaced-repetition state
-in SQLite. It uses server-rendered Jinja pages and regular HTML forms rather
-than a single-page application. Decks, deck editing, study sessions, browsing,
-and settings each have their own URL. Study ratings use POST/redirect/GET, and
-browse navigation uses normal links, so refresh and browser history behave as
-expected.
+in SQLite. Open the app, start a deck, reveal a card, then choose Again, Hard,
+Good, or Easy. Ratings are saved immediately, so due dates and learning
+progress survive restarts.
 
-Open the app, start a deck, reveal a card, then choose Again, Hard, Good, or
-Easy. Ratings are saved immediately, so due dates and learning progress
-survive restarts. Small browser scripts are used only for AI explanation
-requests and browser-local settings; they do not control page navigation.
-
-The main pages are `/`, `/decks/new`, `/decks/<id>/edit`,
-`/decks/<id>/study`, `/decks/<id>/browse`, and `/settings`. JSON API routes
-remain available for card explanation caching and existing integrations. The
-Flask package separates HTTP routes, application services, SQLite
+The Flask package separates HTTP routes, application services, SQLite
 repositories, and the scheduler. Jinja templates and browser assets live inside
 the package under `anki_clone/templates/` and `anki_clone/static/`.
 

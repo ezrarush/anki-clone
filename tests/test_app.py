@@ -1,5 +1,4 @@
 import hashlib
-from io import BytesIO
 import json
 from pathlib import Path
 import sqlite3
@@ -41,131 +40,46 @@ class FlaskApplicationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         return response.get_json()
 
-    def test_pages_render_server_side_views_and_static_assets(self):
-        for page in ("/", "/settings", "/decks/new"):
+    def test_pages_render_templates_and_static_assets(self):
+        for page, stylesheet, script in (
+            ("/", "/static/css/anki_clone.css", "/static/js/anki_clone.js"),
+            ("/settings", "/static/css/settings.css", "/static/js/settings.js"),
+        ):
             with self.subTest(page=page):
                 response = self.client.get(page)
                 self.assertEqual(response.status_code, 200)
                 html = response.get_data(as_text=True)
-                self.assertIn("/static/css/site.css", html)
-                self.assertNotIn("anki_clone.js", html)
-                self.assert_asset_is_served("/static/css/site.css")
+                self.assertIn(stylesheet, html)
+                self.assertIn(script, html)
                 if page == "/":
-                    self.assertIn('href="/decks/new"', html)
-                    self.assertIn("No decks yet.", html)
-                elif page == "/settings":
-                    self.assertIn('method="post"', html)
-                    self.assertIn("/static/js/settings.js", html)
-                    self.assert_asset_is_served("/static/js/settings.js")
-                else:
-                    self.assertIn('enctype="multipart/form-data"', html)
-
-    def test_deck_forms_create_and_update_using_post_redirect_get(self):
-        prompt = "Define [INSERT TERM HERE] for this class."
-        create_response = self.client.post(
-            "/decks/new",
-            data={
-                "name": "Biology",
-                "prompt": prompt,
-                "word_file": (
-                    BytesIO(b"mitosis\tcell division\nmeiosis - reduction division\n"),
-                    "terms.txt",
-                ),
-            },
-            content_type="multipart/form-data",
-        )
-        self.assertEqual(create_response.status_code, 303)
-        self.assertEqual(create_response.headers["Location"], "/?created=1")
-        deck_id = self.client.get("/api/decks").get_json()["decks"][0]["id"]
-
-        edit_page = self.client.get(f"/decks/{deck_id}/edit")
-        self.assertEqual(edit_page.status_code, 200)
-        self.assertIn("This deck currently has 2 cards.", edit_page.get_data(as_text=True))
-
-        updated_prompt = "Explain [INSERT TERM HERE] in one sentence."
-        update_response = self.client.post(
-            f"/decks/{deck_id}/edit",
-            data={
-                "name": "Cell Biology",
-                "prompt": updated_prompt,
-                "word_file": (BytesIO(b"DNA - genetic material\n"), "more.txt"),
-            },
-            content_type="multipart/form-data",
-        )
-        self.assertEqual(update_response.status_code, 303)
-        self.assertEqual(
-            update_response.headers["Location"], "/?updated=1"
-        )
-        updated = self.client.get(f"/api/decks/{deck_id}").get_json()
-        self.assertEqual(updated["name"], "Cell Biology")
-        self.assertEqual(updated["prompt"], updated_prompt)
-        self.assertEqual(
-            [word["front"] for word in updated["words"]],
-            ["mitosis", "meiosis", "DNA"],
-        )
-
-    def test_study_and_browse_are_server_rendered_deck_pages(self):
-        deck = self.create_deck(
-            words=[
-                {"front": "Retrieval-Augmented Generation (RAG)"},
-                {"front": "Azure Active Directory (Azure AD) **LEGACY**"},
-            ]
-        )
-        deck_id = deck["id"]
-        front = deck["words"][0]["front"]
-        prompt = DEFAULT_DECK_PROMPT.replace("[INSERT TERM HERE]", front)
-        self.client.put(
-            "/api/card",
-            json={
-                "front": front,
-                "prompt": prompt,
-                "model": "gemma-4-26b-a4b-it",
-                "grounding": False,
-                "back": "Retrieval-augmented generation.",
-            },
-        )
-
-        browse = self.client.get(f"/decks/{deck_id}/browse?card=0")
-        self.assertEqual(browse.status_code, 200)
-        browse_html = browse.get_data(as_text=True)
-        self.assertIn("Retrieval-augmented generation.", browse_html)
-        self.assertIn("Back saved", browse_html)
-        self.assertIn("Missing back", browse_html)
-        self.assertIn("/static/js/browse.js", browse_html)
-
-        study = self.client.get(f"/decks/{deck_id}/study?acronym_only=true")
-        self.assertEqual(study.status_code, 200)
-        self.assertIn("RAG", study.get_data(as_text=True))
-        self.assertIn('method="post"', study.get_data(as_text=True))
-        self.assertIn("/static/js/study.js", study.get_data(as_text=True))
-
-        answer = self.client.post(
-            f"/decks/{deck_id}/study?acronym_only=true",
-            data={"front": front, "ease": "3"},
-        )
-        self.assertEqual(answer.status_code, 303)
-        self.assertIn("acronym_only=true", answer.headers["Location"])
-
-    def test_settings_form_persists_validated_page_preferences(self):
-        deck = self.create_deck()
-        response = self.client.post(
-            "/settings",
-            data={
-                "model": "gemini-2.5-flash",
-                "grounding": "true",
-                "debug": "true",
-            },
-        )
-        self.assertEqual(response.status_code, 303)
-
-        settings = self.client.get("/settings").get_data(as_text=True)
-        self.assertIn('<option value="gemini-2.5-flash" selected>', settings)
-        self.assertIn('name="grounding" value="true" checked', settings)
-        self.assertIn('name="debug" value="true" checked', settings)
-
-        browse = self.client.get(f"/decks/{deck['id']}/browse")
-        self.assertEqual(browse.status_code, 200)
-        self.assertIn("Scheduling details", browse.get_data(as_text=True))
+                    self.assertIn('data-decks-url="/api/decks"', html)
+                    self.assertIn('data-settings-url="/settings"', html)
+                    self.assertIn('data-cards-url="/api/card"', html)
+                    self.assertIn('id="browseCardList"', html)
+                    self.assertLess(
+                        html.index('class="pane pane-right"'),
+                        html.index('id="browseCardList"'),
+                    )
+                    left_pane_start = html.index('class="pane pane-left"')
+                    left_pane_end = html.index("</aside>", left_pane_start)
+                    actions_start = html.index('id="browsePaneActions"')
+                    self.assertLess(left_pane_start, actions_start)
+                    self.assertLess(actions_start, left_pane_end)
+                    browse_controls_start = html.index('id="browseControls"')
+                    browse_controls_end = html.index("</div>", browse_controls_start)
+                    self.assertNotIn(
+                        'id="browseFillMissingBtn"',
+                        html[browse_controls_start:browse_controls_end],
+                    )
+                    self.assertNotIn(
+                        'id="browseBackBtn"',
+                        html[browse_controls_start:browse_controls_end],
+                    )
+                    self.assertIn('id="backTerm"', html)
+                    self.assertIn('id="browseFillMissingBtn"', html)
+                    self.assertIn("[INSERT TERM HERE]", html)
+                self.assert_asset_is_served(stylesheet)
+                self.assert_asset_is_served(script)
 
     def test_deck_prompt_requires_term_placeholder(self):
         response = self.client.post(
