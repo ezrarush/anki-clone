@@ -40,6 +40,7 @@
     const editorStatus = document.getElementById('editorStatus');
     const saveDeckBtn = document.getElementById('saveDeckBtn');
     const statsBar = document.getElementById('statsBar');
+    const browsePaneActions = document.getElementById('browsePaneActions');
     const browseCardList = document.getElementById('browseCardList');
     const cardWrapper = document.getElementById('cardWrapper');
     const controlsSection = document.getElementById('controlsSection');
@@ -354,6 +355,7 @@
         uploadSection.style.display = 'none';
         completionSection.style.display = 'none';
         statsBar.style.display = 'flex';
+        browsePaneActions.style.display = 'none';
         browseCardList.style.display = 'none';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'grid';
@@ -377,6 +379,7 @@
         uploadSection.style.display = 'none';
         completionSection.style.display = 'none';
         statsBar.style.display = 'none';
+        browsePaneActions.style.display = 'flex';
         browseCardList.style.display = 'flex';
         cardWrapper.style.display = 'block';
         controlsSection.style.display = 'none';
@@ -464,6 +467,7 @@
         cardWrapper.style.display = 'none';
         controlsSection.style.display = 'none';
         browseControls.style.display = 'none';
+        browsePaneActions.style.display = 'none';
         browseCardList.style.display = 'none';
         studyStatus.textContent = '';
         statsBar.style.display = 'none';

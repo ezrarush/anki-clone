@@ -60,6 +60,21 @@ class FlaskApplicationTests(unittest.TestCase):
                         html.index('class="pane pane-right"'),
                         html.index('id="browseCardList"'),
                     )
+                    left_pane_start = html.index('class="pane pane-left"')
+                    left_pane_end = html.index("</aside>", left_pane_start)
+                    actions_start = html.index('id="browsePaneActions"')
+                    self.assertLess(left_pane_start, actions_start)
+                    self.assertLess(actions_start, left_pane_end)
+                    browse_controls_start = html.index('id="browseControls"')
+                    browse_controls_end = html.index("</div>", browse_controls_start)
+                    self.assertNotIn(
+                        'id="browseFillMissingBtn"',
+                        html[browse_controls_start:browse_controls_end],
+                    )
+                    self.assertNotIn(
+                        'id="browseBackBtn"',
+                        html[browse_controls_start:browse_controls_end],
+                    )
                     self.assertIn('id="backTerm"', html)
                     self.assertIn('id="browseFillMissingBtn"', html)
                     self.assertIn("[INSERT TERM HERE]", html)

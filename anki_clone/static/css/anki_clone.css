@@ -131,6 +131,17 @@ h1 {
     font-weight: 600;
 }
 
+.browse-pane-actions {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.browse-pane-actions .btn {
+    width: 100%;
+    box-sizing: border-box;
+}
+
 /* Pane 2: Center Workspace */
 .pane-center {
     gap: 12px;
@@ -579,12 +590,6 @@ h1 {
 
 .browse-controls .browse-nav-btn {
     grid-column: span 1;
-}
-
-.browse-back,
-.browse-fill-missing,
-.browse-bulk-status {
-    grid-column: span 4;
 }
 
 .browse-bulk-status {
