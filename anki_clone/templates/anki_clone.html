@@ -4,7 +4,12 @@
 {% block styles %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/anki_clone.css') }}">
 {% endblock %}
-{% block body_attributes %} data-decks-url="{{ url_for('decks.list_decks') }}" data-cards-url="{{ url_for('cards.lookup_card') }}" data-settings-url="{{ url_for('pages.settings') }}" data-prompt-token="{{ prompt_token }}"{% endblock %}
+{% block body_attributes %}
+    data-decks-url="{{ url_for('decks.list_decks') }}"
+    data-cards-url="{{ url_for('cards.lookup_card') }}"
+    data-settings-url="{{ url_for('pages.settings') }}"
+    data-prompt-token="{{ prompt_token }}"
+{% endblock %}
 
 {% block content %}
 <div class="container three-pane-layout">
@@ -27,21 +32,21 @@
 
     <!-- Pane 2: Active Workspace (Deck List, Deck Editor, or Full-Height Flashcard + Controls) -->
     <main class="pane pane-center" aria-label="Main workspace">
-        <section id="deckMenu" class="deck-menu" aria-label="Deck menu">
-            <header>    
+        <section id="deckMenu" class="deck-menu" aria-labelledby="deckMenuHeading">
+            <header>
                 <h1>Anki AI Flashcard Clone</h1>
                 <p class="subtitle">Powered by Google Gemma 4 (High Free-Tier Quota)</p>
                 <a class="settings-link" href="{{ url_for('pages.settings') }}">Settings</a>
             </header>
             <div class="deck-menu-heading">
-                <h2>Your decks</h2>
+                <h2 id="deckMenuHeading">Your decks</h2>
                 <button id="createDeckBtn" class="btn btn-good" type="button">Create deck</button>
             </div>
             <p id="menuStatus" class="menu-status" role="status" aria-live="polite"></p>
             <div id="deckList" class="deck-list"></div>
         </section>
 
-        <section id="uploadSection" class="editor-panel" aria-label="Create or update deck">
+        <section id="uploadSection" class="editor-panel" aria-labelledby="editorTitle">
             <h2 id="editorTitle">Create deck</h2>
             <div class="editor-field">
                 <label for="deckNameInput">Deck name</label>
@@ -87,11 +92,11 @@
             </div>
         </div>
 
-        <div id="completionSection" class="completion-message">
-            <h2>Session Completed!</h2>
+        <section id="completionSection" class="completion-message" aria-labelledby="completionTitle">
+            <h2 id="completionTitle">Session Completed!</h2>
             <p id="completionText">You have reviewed all the cards in this deck.</p>
             <button id="completionBackBtn" class="btn btn-good" type="button">Back to decks</button>
-        </div>
+        </section>
 
         <p id="studyStatus" class="menu-status" role="status" aria-live="polite"></p>
 
