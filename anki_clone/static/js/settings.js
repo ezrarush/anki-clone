@@ -1,29 +1,31 @@
-(() => {
-        const apiKeyInput = document.getElementById('apiKeyInput');
-        const modelSelect = document.getElementById('modelSelect');
-        const groundingToggle = document.getElementById('groundingToggle');
-        const scheduleDebugToggle = document.getElementById('scheduleDebugToggle');
-        const saveStatus = document.getElementById('saveStatus');
-        const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const settingsForm = document.getElementById('settings-form');
+const apiKeyInput = document.getElementById('api-key');
+const settingsStatus = document.getElementById('settings-status');
+const storageWarning = document.getElementById('storage-warning');
 
-        const savedKey = localStorage.getItem('gemini_api_key');
-        const savedModel = localStorage.getItem('gemini_model');
-        const savedGrounding = localStorage.getItem('gemini_grounding');
-        const savedScheduleDebug = localStorage.getItem('anki_debug_mode');
+try {
+    apiKeyInput.value = localStorage.getItem('gemini_api_key') || '';
+} catch (error) {
+    apiKeyInput.disabled = true;
+    apiKeyInput.placeholder = 'Browser storage is unavailable';
+    settingsStatus.textContent = `The API key could not be loaded: ${error.message}`;
+}
 
-        if (savedKey) apiKeyInput.value = savedKey;
-        if (savedModel && Array.from(modelSelect.options).some(option => option.value === savedModel)) {
-            modelSelect.value = savedModel;
-        }
-        groundingToggle.checked = savedGrounding === 'true';
-        scheduleDebugToggle.checked = savedScheduleDebug === 'true';
-
-        saveSettingsBtn.addEventListener('click', () => {
-            localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
-            localStorage.setItem('gemini_model', modelSelect.value);
-            localStorage.setItem('gemini_grounding', groundingToggle.checked);
-            localStorage.setItem('anki_debug_mode', scheduleDebugToggle.checked);
-            saveStatus.textContent = `Saved. Active model: ${modelSelect.value}`;
-        });
-})();
-    
+settingsForm.addEventListener('submit', () => {
+    try {
+        localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
+        localStorage.setItem('gemini_model', settingsForm.elements.model.value);
+        localStorage.setItem(
+            'gemini_grounding',
+            String(settingsForm.elements.grounding.checked)
+        );
+        localStorage.setItem(
+            'anki_debug_mode',
+            String(settingsForm.elements.debug.checked)
+        );
+    } catch (error) {
+        storageWarning.value = 'true';
+        settingsStatus.textContent =
+            `Browser settings could not be saved: ${error.message}`;
+    }
+});
